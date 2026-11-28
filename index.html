@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>にほんちず探検隊！｜小学生向け社会・地理学習アプリ</title>
+<meta name="description" content="パズルとクイズで日本の地理を楽しく学べる、小学生向けの学習アプリです。都道府県・地形・気候・農産物の全200問と、特産品シール帳つき。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== ヘッダー ===== -->
+  <header class="app-header">
+    <button id="btn-home" class="header-btn" type="button" aria-label="ホームへもどる">🏠</button>
+    <h1 class="app-title">にほんちず<ruby>探検隊<rt>たんけんたい</rt></ruby>！</h1>
+    <div class="header-right">
+      <span id="sticker-count-badge" class="sticker-badge" title="あつめたシールの数">🏅 <span id="sticker-count">0</span> まい</span>
+      <button id="btn-sound" class="header-btn" type="button" aria-label="音のオン・オフを切りかえる">🔊</button>
+    </div>
+  </header>
+
+  <main class="app-main">
+
+    <!-- ===== ホーム画面 ===== -->
+    <section id="screen-home" class="screen active">
+      <div class="home-hero">
+        <div class="hero-emoji" aria-hidden="true">🗾</div>
+        <h2 class="hero-title">日本の地理を たんけんしよう！</h2>
+        <p class="hero-text">
+          パズルとクイズで あそびながら、<ruby>都道府県<rt>とどうふけん</rt></ruby>・山・川・<ruby>気候<rt>きこう</rt></ruby>・<ruby>特産品<rt>とくさんひん</rt></ruby>をおぼえよう。<br>
+          クイズは ぜんぶで <strong>200もん</strong>！ クリアすると ごほうびシールが もらえるよ。
+        </p>
+        <div class="home-progress">
+          <div class="home-progress-label">
+            <span>シール<ruby>収集中<rt>しゅうしゅうちゅう</rt></ruby></span>
+            <span id="home-progress-text">0 / 0 まい</span>
+          </div>
+          <div class="progress-track"><div id="home-progress-fill" class="progress-fill"></div></div>
+          <p id="home-quiz-progress" class="home-quiz-progress">クイズ： 0 / 20 セット クリア</p>
+        </div>
+      </div>
+
+      <div class="mode-grid">
+        <button class="mode-card mode-puzzle" type="button" data-mode="puzzle">
+          <span class="mode-icon" aria-hidden="true">🗾</span>
+          <span class="mode-name">ちずパズル</span>
+          <span class="mode-desc"><ruby>地方<rt>ちほう</rt></ruby>・<ruby>都道府県<rt>とどうふけん</rt></ruby>・<ruby>県庁所在地<rt>けんちょうしょざいち</rt></ruby>・地形ピンを あてはめよう</span>
+          <span class="mode-status" id="status-puzzle">ステージ 0 / 25 クリア</span>
+        </button>
+
+        <button class="mode-card mode-pref" type="button" data-mode="sets" data-genre="pref">
+          <span class="mode-icon" aria-hidden="true">🧩</span>
+          <span class="mode-name"><ruby>都道府県<rt>とどうふけん</rt></ruby>・形クイズ</span>
+          <span class="mode-desc">形のシルエットと <ruby>県庁所在地<rt>けんちょうしょざいち</rt></ruby>のクイズ（50もん）</span>
+          <span class="mode-status" id="status-pref">0 / 5 セット クリア</span>
+        </button>
+
+        <button class="mode-card mode-terrain" type="button" data-mode="sets" data-genre="terrain">
+          <span class="mode-icon" aria-hidden="true">⛰️</span>
+          <span class="mode-name">地形クイズ</span>
+          <span class="mode-desc">山・川・<ruby>湖<rt>みずうみ</rt></ruby>・<ruby>平野<rt>へいや</rt></ruby>・<ruby>盆地<rt>ぼんち</rt></ruby>のクイズ（50もん）</span>
+          <span class="mode-status" id="status-terrain">0 / 5 セット クリア</span>
+        </button>
+
+        <button class="mode-card mode-climate" type="button" data-mode="sets" data-genre="climate">
+          <span class="mode-icon" aria-hidden="true">🌦️</span>
+          <span class="mode-name"><ruby>気候<rt>きこう</rt></ruby>クイズ</span>
+          <span class="mode-desc"><ruby>雨温図<rt>うおんず</rt></ruby>を読みとくクイズ（40もん）</span>
+          <span class="mode-status" id="status-climate">0 / 4 セット クリア</span>
+        </button>
+
+        <button class="mode-card mode-farm" type="button" data-mode="sets" data-genre="farm">
+          <span class="mode-icon" aria-hidden="true">🍎</span>
+          <span class="mode-name"><ruby>農産物<rt>のうさんぶつ</rt></ruby>・<ruby>特産物<rt>とくさんひん</rt></ruby>クイズ</span>
+          <span class="mode-desc">「なぜ そこで さかんなの？」理由まで学ぶクイズ（60もん）</span>
+          <span class="mode-status" id="status-farm">0 / 6 セット クリア</span>
+        </button>
+
+        <button class="mode-card mode-stickers" type="button" data-mode="stickers">
+          <span class="mode-icon" aria-hidden="true">📖</span>
+          <span class="mode-name">シール<ruby>帳<rt>ちょう</rt></ruby></span>
+          <span class="mode-desc">あつめた <ruby>特産品<rt>とくさんひん</rt></ruby>シールを 見る・<ruby>豆知識<rt>まめちしき</rt></ruby>を 読む</span>
+          <span class="mode-status" id="status-stickers">シール 0 まい</span>
+        </button>
+      </div>
+
+      <div class="howto-card">
+        <h3>🎮 あそびかた</h3>
+        <ul>
+          <li>パズルは、ピースを <strong>ドラッグ</strong> して もっていくか、<strong>タップして えらんで → 場所をタップ</strong> でも 置けるよ。</li>
+          <li>クイズは 1セット 10もん。まちがえても だいじょうぶ、<ruby>解説<rt>かいせつ</rt></ruby>を 読んで おぼえよう。</li>
+          <li>クリアすると その<ruby>地方<rt>ちほう</rt></ruby>の シールが もらえるよ。<ruby>全問正解<rt>ぜんもんせいかい</rt></ruby>で ボーナスシールも！</li>
+          <li>あつめた シールは 「シール<ruby>帳<rt>ちょう</rt></ruby>」で 見られるよ。タップすると <ruby>豆知識<rt>まめちしき</rt></ruby>が 読めるよ。</li>
+        </ul>
+      </div>
+
+      <footer class="app-footer">
+        <p class="footer-note">すすみ具合は このブラウザに 自動で 保存されます。</p>
+        <button id="btn-reset-data" class="btn btn-ghost btn-small" type="button">データを けす（さいしょから）</button>
+      </footer>
+    </section>
+
+    <!-- ===== パズル：ステージ選択画面 ===== -->
+    <section id="screen-stages" class="screen">
+      <div class="screen-head">
+        <button class="btn btn-back" type="button" data-back="home">← もどる</button>
+        <h2 class="screen-title">🗾 ちずパズル：ステージを えらぼう</h2>
+      </div>
+      <p class="screen-subtitle">ピースを 正しい場所に はめよう。ドラッグでも、タップ→タップでも 置けるよ。</p>
+      <div id="stages-list" class="stage-list"><!-- app.js が生成 --></div>
+    </section>
+
+    <!-- ===== クイズ：セット選択画面 ===== -->
+    <section id="screen-sets" class="screen">
+      <div class="screen-head">
+        <button class="btn btn-back" type="button" data-back="home">← もどる</button>
+        <h2 class="screen-title" id="sets-title">クイズ：セットを えらぼう</h2>
+      </div>
+      <p class="screen-subtitle" id="sets-subtitle">1セット 10もん。好きなセットから ちょうせんできるよ。</p>
+      <div id="sets-list" class="stage-list"><!-- app.js が生成 --></div>
+    </section>
+
+    <!-- ===== パズル画面 ===== -->
+    <section id="screen-puzzle" class="screen">
+      <div class="screen-head">
+        <button class="btn btn-back" type="button" data-back="stages">← ステージ一覧</button>
+        <h2 class="screen-title" id="puzzle-title">ちずパズル</h2>
+      </div>
+      <p class="puzzle-instruction" id="puzzle-instruction">ピースを 正しい場所に はめよう！</p>
+
+      <div class="puzzle-progress-row">
+        <span id="puzzle-progress" class="puzzle-progress">あと 0 こ</span>
+        <div class="puzzle-actions">
+          <button id="btn-puzzle-hint" class="btn btn-sub btn-small" type="button">💡 ヒント</button>
+          <button id="btn-puzzle-reset" class="btn btn-sub btn-small" type="button">🔄 はじめから</button>
+        </div>
+      </div>
+
+      <div class="puzzle-layout">
+        <div id="puzzle-map" class="puzzle-map" aria-label="パズルの地図"><!-- app.js が SVG を生成 --></div>
+        <div class="puzzle-tray-wrap">
+          <p class="tray-label">ピース置き場（タップで えらんでね）</p>
+          <div id="puzzle-tray" class="puzzle-tray"><!-- app.js がピースを生成 --></div>
+        </div>
+      </div>
+      <p id="puzzle-message" class="puzzle-message" aria-live="polite"></p>
+    </section>
+
+    <!-- ===== クイズ画面 ===== -->
+    <section id="screen-quiz" class="screen">
+      <div class="screen-head">
+        <button class="btn btn-back" type="button" data-back="sets">← セット一覧</button>
+        <h2 class="screen-title" id="quiz-set-title">クイズ</h2>
+      </div>
+
+      <div class="quiz-top">
+        <span id="quiz-counter" class="quiz-counter">もんだい 1 / 10</span>
+        <span id="quiz-score" class="quiz-score">⭐ 0</span>
+      </div>
+      <div class="progress-track quiz-track"><div id="quiz-progress-fill" class="progress-fill"></div></div>
+
+      <div class="quiz-chips">
+        <span id="quiz-genre-chip" class="chip chip-genre">クイズ</span>
+        <span id="quiz-region-chip" class="chip chip-region">全国</span>
+      </div>
+
+      <div class="quiz-card">
+        <p id="quiz-question" class="quiz-question">もんだい文が ここに 出ます。</p>
+        <div id="quiz-visual" class="quiz-visual hidden">
+          <!-- シルエットSVG や 地図 が入る場所 -->
+          <div id="quiz-visual-inner"></div>
+          <!-- 雨温図用キャンバス -->
+          <canvas id="climate-canvas" class="climate-canvas hidden" width="640" height="420"></canvas>
+          <p id="quiz-visual-caption" class="quiz-visual-caption"></p>
+        </div>
+        <div id="quiz-choices" class="quiz-choices"><!-- app.js が選択肢ボタンを生成 --></div>
+        <p id="quiz-feedback" class="quiz-feedback" aria-live="polite"></p>
+      </div>
+
+      <div id="quiz-explanation" class="explanation-panel hidden">
+        <h3 id="explanation-title" class="explanation-title">💡 かいせつ</h3>
+        <p id="explanation-text" class="explanation-text"></p>
+        <button id="btn-next-question" class="btn btn-primary btn-big" type="button">つぎへ →</button>
+      </div>
+    </section>
+
+    <!-- ===== 結果画面 ===== -->
+    <section id="screen-result" class="screen">
+      <div class="result-card">
+        <div class="result-emoji" id="result-emoji" aria-hidden="true">🎉</div>
+        <h2 class="result-title" id="result-title">クリア！</h2>
+        <div class="result-stars" id="result-stars" aria-label="星の数">☆☆☆</div>
+        <p class="result-score" id="result-score">10もん中 10もん 正解！</p>
+        <p class="result-message" id="result-message"></p>
+        <div id="result-stickers-wrap" class="result-stickers-wrap hidden">
+          <h3>🎁 もらったシール</h3>
+          <div id="result-stickers" class="result-stickers"></div>
+        </div>
+        <div class="result-actions">
+          <button id="btn-retry" class="btn btn-sub" type="button">🔄 もういちど</button>
+          <button id="btn-result-list" class="btn btn-primary" type="button">📚 一覧へ もどる</button>
+          <button id="btn-result-home" class="btn btn-sub" type="button">🏠 ホームへ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== シール帳画面 ===== -->
+    <section id="screen-stickers" class="screen">
+      <div class="screen-head">
+        <button class="btn btn-back" type="button" data-back="home">← もどる</button>
+        <h2 class="screen-title">📖 47<ruby>都道府県<rt>とどうふけん</rt></ruby>・<ruby>特産品<rt>とくさんひん</rt></ruby>シール<ruby>帳<rt>ちょう</rt></ruby></h2>
+      </div>
+      <p class="screen-subtitle" id="sticker-summary">シールを あつめよう！</p>
+      <div id="sticker-tabs" class="sticker-tabs"><!-- app.js が地方タブを生成 --></div>
+      <div id="sticker-grid" class="sticker-grid"><!-- app.js がシールを生成 --></div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ===== 豆知識モーダル ===== -->
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal-backdrop" id="modal-backdrop"></div>
+  <div class="modal-box">
+    <div class="modal-icon" id="modal-icon" aria-hidden="true">🍎</div>
+    <h3 class="modal-title" id="modal-title">シール名</h3>
+    <p class="modal-meta" id="modal-meta"></p>
+    <p class="modal-body" id="modal-body"></p>
+    <button id="btn-modal-close" class="btn btn-primary btn-big" type="button">とじる</button>
+  </div>
+</div>
+
+<!-- ===== シール獲得トースト ===== -->
+<div id="sticker-toast" class="sticker-toast hidden" aria-live="polite">
+  <span class="toast-icon" id="toast-icon">🍎</span>
+  <span class="toast-text" id="toast-text">シールを ゲット！</span>
+</div>
+
+<noscript>
+  <p style="text-align:center; padding:1rem;">このアプリは JavaScript を使います。ブラウザの設定で JavaScript を有効にしてください。</p>
+</noscript>
+
+<script src="map_data.js"></script>
+<script src="sticker_data.js"></script>
+<script src="quiz_data_1.js"></script>
+<script src="quiz_data_2.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
