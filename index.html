@@ -3,135 +3,428 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>にほんちず探検隊！｜小学生向け社会・地理学習アプリ</title>
-<meta name="description" content="パズルとクイズで日本の地理を楽しく学べる、小学生向けの学習アプリです。都道府県・地形・気候・農産物の全200問と、特産品シール帳つき。">
+<title>にほんちず探検隊！｜リアル白地図＆シール共有版</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+<style>
+:root {
+  --sky: #4fc3f7; --blue: #2196f3; --blue-dark: #1565c0;
+  --sun: #ffd93d; --sun-dark: #f5b301; --coral: #ff6b6b; --coral-dark: #e04848;
+  --mint: #51cf66; --mint-dark: #2f9e44; --grape: #9775fa; --grape-dark: #7048e8;
+  --orange: #ffa94d; --ink: #2b3a4a; --ink-soft: #5b7186;
+  --card: #ffffff; --bg-top: #b3e5fc; --bg-bottom: #e8f9ee;
+  --line: #d7e6f0; --gold: #ffc93c; --gold-dark: #d99a06; --silver: #ced4da;
+  --radius: 18px; --radius-big: 26px;
+  --shadow: 0 4px 0 rgba(43,58,74,0.12), 0 10px 24px rgba(43,58,74,0.10);
+  --shadow-press: 0 1px 0 rgba(43,58,74,0.12), 0 4px 10px rgba(43,58,74,0.10);
+  --font: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { font-size: 16px; }
+body {
+  margin: 0; font-family: var(--font); color: var(--ink);
+  background: linear-gradient(180deg, var(--bg-top) 0%, #e3f6ff 34%, var(--bg-bottom) 100%);
+  background-attachment: fixed; min-height: 100vh; line-height: 1.6;
+}
+button { font-family: inherit; cursor: pointer; }
+input, select { font-family: inherit; }
+ruby rt { font-size: 0.54em; color: var(--ink-soft); }
+#app { max-width: 1060px; margin: 0 auto; padding: 0 14px 48px; }
+.hidden { display: none !important; }
+
+/* ヘッダー */
+.app-header {
+  position: sticky; top: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 4px;
+  background: linear-gradient(180deg, rgba(179,229,252,0.96), rgba(179,229,252,0.85));
+  backdrop-filter: blur(5px);
+}
+.app-title {
+  margin: 0; font-size: 1.35rem; font-weight: 800; color: var(--blue-dark);
+  text-shadow: 0 2px 0 #fff; white-space: nowrap;
+}
+.header-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.header-btn {
+  min-width: 44px; height: 44px; padding: 0 10px; border: none; border-radius: 999px;
+  background: var(--card); font-size: 1.15rem; font-weight: 800; color: var(--blue-dark);
+  box-shadow: var(--shadow); display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  transition: transform 0.08s ease;
+}
+.header-btn:active { transform: translateY(3px); box-shadow: var(--shadow-press); }
+.header-btn.sound-off { filter: grayscale(1); opacity: 0.65; }
+.header-btn-share { background: #fff9db; border: 2px solid var(--gold); color: var(--gold-dark); font-size: 0.85rem; }
+.sticker-badge {
+  background: var(--card); border: 3px solid var(--gold); color: var(--gold-dark);
+  font-weight: 800; border-radius: 999px; padding: 5px 12px; font-size: 0.9rem; white-space: nowrap;
+}
+
+/* 画面遷移 */
+.app-main { padding-top: 6px; }
+.screen { display: none; }
+.screen.active { display: block; animation: screen-in 0.25s ease both; }
+@keyframes screen-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.screen-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 8px 0 6px; }
+.screen-title { margin: 0; font-size: 1.25rem; font-weight: 800; color: var(--blue-dark); }
+.screen-subtitle { margin: 2px 0 14px; color: var(--ink-soft); font-size: 0.95rem; }
+
+/* ボタン */
+.btn {
+  border: none; border-radius: 999px; font-weight: 800; font-size: 0.98rem;
+  padding: 11px 20px; min-height: 46px; box-shadow: var(--shadow);
+  transition: transform 0.08s ease, filter 0.15s ease;
+}
+.btn:active { transform: translateY(3px); box-shadow: var(--shadow-press); }
+.btn-primary { background: var(--blue); color: #fff; }
+.btn-primary:hover { filter: brightness(1.07); }
+.btn-gold { background: linear-gradient(135deg, #ffd93d, #ffa94d); color: var(--ink); }
+.btn-mint { background: var(--mint); color: #fff; }
+.btn-danger { background: var(--coral); color: #fff; }
+.btn-sub { background: var(--card); color: var(--blue-dark); border: 3px solid var(--line); }
+.btn-ghost { background: transparent; color: var(--ink-soft); border: 2px dashed var(--silver); box-shadow: none; }
+.btn-big { font-size: 1.1rem; padding: 13px 28px; min-height: 52px; }
+.btn-small { font-size: 0.86rem; padding: 7px 14px; min-height: 40px; }
+.btn-back { background: var(--card); color: var(--blue-dark); border: 3px solid var(--line); }
+
+/* ホーム */
+.home-hero {
+  background: var(--card); border-radius: var(--radius-big); box-shadow: var(--shadow);
+  padding: 20px; text-align: center; border: 4px solid #fff; outline: 3px solid var(--line); margin-bottom: 16px;
+}
+.hero-emoji { font-size: 3rem; line-height: 1; animation: float 3s ease-in-out infinite; }
+@keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+.hero-title { margin: 6px 0; font-size: 1.48rem; font-weight: 800; color: var(--blue-dark); }
+.hero-text { margin: 0 auto 14px; max-width: 660px; color: var(--ink-soft); font-size: 0.96rem; }
+.home-progress { max-width: 540px; margin: 0 auto; text-align: left; }
+.home-progress-label { display: flex; justify-content: space-between; font-weight: 800; color: var(--gold-dark); font-size: 0.92rem; margin-bottom: 4px; }
+.home-quiz-progress { text-align: center; color: var(--ink-soft); font-size: 0.88rem; margin: 8px 0 0; }
+.progress-track { height: 16px; background: #eef4f8; border-radius: 999px; overflow: hidden; border: 2px solid var(--line); }
+.progress-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--sun), var(--orange)); transition: width 0.5s ease; }
+
+.cloud-banner {
+  margin-top: 12px; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+  background: #f0f9ff; border: 2px solid #bae6fd; border-radius: 999px; padding: 6px 14px; font-size: 0.84rem; font-weight: 700; color: var(--blue-dark);
+}
+.cloud-dot { width: 10px; height: 10px; border-radius: 50%; background: #94a3b8; display: inline-block; }
+.cloud-dot.ok { background: var(--mint); box-shadow: 0 0 8px var(--mint); }
+
+.mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 18px; }
+.mode-card {
+  border: none; border-radius: var(--radius-big); background: var(--card); box-shadow: var(--shadow);
+  padding: 18px 14px 15px; display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center;
+  border-top: 9px solid var(--sky); transition: transform 0.1s ease;
+}
+.mode-card:hover { transform: translateY(-3px); }
+.mode-card:active { transform: translateY(2px); box-shadow: var(--shadow-press); }
+.mode-puzzle  { border-top-color: var(--blue); }
+.mode-pref    { border-top-color: var(--grape); }
+.mode-terrain { border-top-color: var(--mint); }
+.mode-climate { border-top-color: var(--sky); }
+.mode-farm    { border-top-color: var(--coral); }
+.mode-stickers{ border-top-color: var(--sun-dark); }
+.mode-icon { font-size: 2.4rem; line-height: 1.1; }
+.mode-name { font-size: 1.12rem; font-weight: 800; color: var(--ink); }
+.mode-desc { font-size: 0.84rem; color: var(--ink-soft); line-height: 1.45; }
+.mode-status { margin-top: 4px; font-size: 0.78rem; font-weight: 800; color: var(--blue-dark); background: #e7f4ff; border-radius: 999px; padding: 3px 11px; }
+
+/* 一覧 */
+.stage-list { display: flex; flex-direction: column; gap: 10px; }
+.stage-group-title { margin: 14px 0 2px; font-size: 1.02rem; font-weight: 800; color: var(--blue-dark); }
+.stage-item {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  background: var(--card); border: 3px solid var(--line); border-radius: var(--radius);
+  padding: 12px 16px; min-height: 62px; box-shadow: 0 3px 0 rgba(43,58,74,0.08);
+}
+.stage-item:hover { border-color: var(--sky); }
+.stage-item.cleared { border-color: var(--mint); background: #f4fdf7; }
+.stage-icon { font-size: 1.6rem; flex: 0 0 auto; }
+.stage-main { flex: 1 1 auto; min-width: 0; }
+.stage-name { display: block; font-weight: 800; font-size: 1.02rem; }
+.stage-sub { display: block; font-size: 0.82rem; color: var(--ink-soft); }
+.stage-stars { font-size: 1rem; color: var(--gold-dark); white-space: nowrap; }
+.stage-best { font-size: 0.78rem; font-weight: 800; color: var(--mint-dark); background: #e6fcf0; border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+
+/* パズル＆リアル白地図 */
+.puzzle-instruction {
+  font-size: 1.02rem; font-weight: 800; color: var(--blue-dark);
+  background: #e7f4ff; border-radius: var(--radius); padding: 10px 16px; margin: 6px 0 10px; text-align: center;
+}
+.puzzle-progress-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.puzzle-progress { font-weight: 800; font-size: 1.05rem; color: var(--coral-dark); }
+.puzzle-actions { display: flex; gap: 8px; }
+.puzzle-layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.puzzle-map {
+  background: linear-gradient(180deg, #d8f3ff 0%, #eef9ff 100%);
+  border: 4px solid var(--card); outline: 3px solid var(--line); border-radius: var(--radius-big);
+  padding: 8px; min-height: 360px; touch-action: none; position: relative; overflow: hidden;
+}
+.puzzle-map svg { width: 100%; height: auto; display: block; }
+
+/* 白地図SVGスタイル */
+.map-land-base { fill: #f1f5f9; stroke: #cbd5e1; stroke-width: 1; }
+.map-pref-slot { fill: #ffffff; stroke: #64748b; stroke-width: 1.3; cursor: pointer; transition: fill 0.15s ease; }
+.map-pref-slot:hover { fill: #fff9db; }
+.map-pref-slot.slot-filled { stroke: #1b5e20; stroke-width: 1.5; }
+.map-region-group { cursor: pointer; }
+.map-region-group path { fill: #ffffff; stroke: #64748b; stroke-width: 1.1; transition: fill 0.15s ease; }
+.map-region-group:hover path { fill: #fff9db; }
+.map-region-group.slot-filled path { stroke: #1e293b; stroke-width: 1.2; }
+.map-label { font-size: 11px; font-weight: 800; fill: #1e293b; pointer-events: none; paint-order: stroke; stroke: #ffffff; stroke-width: 3.5px; stroke-linejoin: round; }
+.map-label-hint { fill: #1565c0; font-size: 11px; }
+.map-inset-box { fill: rgba(255,255,255,0.75); stroke: #64748b; stroke-width: 1.4; stroke-dasharray: 4 3; }
+
+/* 県庁所在地ピン＆地形ピン */
+.cap-pin-hit { fill: rgba(0,0,0,0); cursor: pointer; }
+.cap-pin-dot { fill: #ff5252; stroke: #ffffff; stroke-width: 2; cursor: pointer; transition: r 0.15s ease; }
+.cap-pin-dot.slot-filled { fill: #2ecc71; }
+.cap-pin-ring { fill: none; stroke: #ff5252; stroke-width: 1.5; opacity: 0.7; pointer-events: none; animation: ring-pulse 1.5s ease-out infinite; }
+.cap-pin-ring.slot-filled { display: none; }
+@keyframes ring-pulse { 0% { r: 6; opacity: 0.9; } 100% { r: 16; opacity: 0; } }
+
+.terrain-line-mt { fill: none; stroke: #8d6e63; stroke-width: 5.5; stroke-linecap: round; stroke-dasharray: 2 8; opacity: 0.85; pointer-events: none; }
+.terrain-line-rv { fill: none; stroke: #0288d1; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; pointer-events: none; }
+.terrain-area-pl { fill: rgba(76, 175, 80, 0.35); stroke: #2e7d32; stroke-width: 1.8; stroke-dasharray: 4 3; pointer-events: none; }
+.terrain-area-bs { fill: rgba(255, 152, 0, 0.35); stroke: #e65100; stroke-width: 1.8; stroke-dasharray: 4 3; pointer-events: none; }
+.terrain-area-lk { fill: #29b6f6; stroke: #01579b; stroke-width: 1.6; pointer-events: none; }
+
+.puzzle-tray-wrap { background: var(--card); border-radius: var(--radius-big); box-shadow: var(--shadow); padding: 12px; }
+.tray-label { margin: 0 0 8px; font-weight: 800; font-size: 0.88rem; color: var(--ink-soft); text-align: center; }
+.puzzle-tray { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-content: flex-start; min-height: 120px; }
+.piece {
+  border: 3px solid var(--blue); background: #e7f4ff; color: var(--blue-dark);
+  font-weight: 800; font-size: 0.94rem; border-radius: 999px; padding: 9px 15px; min-height: 44px;
+  box-shadow: 0 3px 0 rgba(21,101,192,0.3); touch-action: none; user-select: none;
+}
+.piece.piece-terrain { border-color: var(--mint-dark); background: #e6fcf0; color: var(--mint-dark); box-shadow: 0 3px 0 rgba(47,158,68,0.3); }
+.piece.selected { background: var(--sun); border-color: var(--sun-dark); color: var(--ink); transform: scale(1.06); }
+.piece.dragging { position: fixed; z-index: 250; pointer-events: none; box-shadow: 0 10px 24px rgba(0,0,0,0.28); }
+.puzzle-message { text-align: center; font-weight: 800; font-size: 1.02rem; min-height: 1.6em; margin: 10px 0 0; color: var(--mint-dark); }
+
+/* クイズ */
+.quiz-top { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+.quiz-counter { font-weight: 800; color: var(--blue-dark); }
+.quiz-score { font-weight: 800; color: var(--gold-dark); }
+.quiz-track { margin: 6px 0 10px; }
+.quiz-track .progress-fill { background: linear-gradient(90deg, var(--sky), var(--blue)); }
+.quiz-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.chip { font-size: 0.8rem; font-weight: 800; border-radius: 999px; padding: 4px 12px; }
+.chip-genre { background: #f3e8ff; color: var(--grape-dark); }
+.chip-region { background: #fff3bf; color: var(--gold-dark); }
+.quiz-card { background: var(--card); border-radius: var(--radius-big); box-shadow: var(--shadow); padding: 18px; margin-bottom: 14px; }
+.quiz-question { margin: 0 0 14px; font-size: 1.18rem; font-weight: 800; line-height: 1.6; }
+.quiz-visual { background: linear-gradient(180deg, #f2faff, #f4fdf7); border: 3px solid var(--line); border-radius: var(--radius); padding: 10px; margin-bottom: 14px; text-align: center; }
+.quiz-visual svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+.quiz-visual-caption { margin: 6px 0 0; font-size: 0.85rem; color: var(--ink-soft); font-weight: 700; }
+.climate-canvas { width: 100%; max-width: 560px; height: auto; background: #fff; border-radius: 10px; }
+.quiz-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.choice-btn {
+  border: 3px solid var(--line); background: #f8fcff; color: var(--ink); font-weight: 800; font-size: 1.02rem;
+  border-radius: var(--radius); padding: 13px 12px; min-height: 56px; box-shadow: 0 3px 0 rgba(43,58,74,0.1);
+}
+.choice-btn:hover:not(:disabled) { border-color: var(--sky); background: #e7f4ff; }
+.choice-btn.correct { background: #d3f9d8; border-color: var(--mint-dark); color: var(--mint-dark); }
+.choice-btn.wrong { background: #ffe3e3; border-color: var(--coral-dark); color: var(--coral-dark); }
+.choice-btn.dim { opacity: 0.45; }
+.quiz-feedback { text-align: center; font-weight: 800; font-size: 1.1rem; min-height: 1.5em; margin: 10px 0 0; }
+.explanation-panel { background: #fffbe8; border: 3px solid var(--sun); border-radius: var(--radius-big); padding: 16px 20px; text-align: center; }
+.explanation-title { margin: 0 0 6px; font-size: 1.06rem; color: var(--gold-dark); text-align: left; }
+.explanation-text { margin: 0 0 14px; font-size: 0.98rem; text-align: left; line-height: 1.7; }
+
+/* 結果 */
+.result-card { background: var(--card); border-radius: var(--radius-big); box-shadow: var(--shadow); padding: 28px 20px; text-align: center; max-width: 620px; margin: 12px auto 0; }
+.result-emoji { font-size: 3.2rem; }
+.result-title { margin: 6px 0 2px; font-size: 1.55rem; font-weight: 800; color: var(--blue-dark); }
+.result-stars { font-size: 1.9rem; color: var(--gold); letter-spacing: 0.14em; }
+.result-score { font-size: 1.15rem; font-weight: 800; }
+.result-message { color: var(--ink-soft); }
+.result-stickers { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 8px; }
+.result-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+
+/* シール帳 */
+.sticker { position: relative; width: 92px; text-align: center; background: none; border: none; padding: 0; }
+.sticker-face {
+  width: 82px; height: 82px; margin: 0 auto; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff 0%, #fff8e1 55%, #ffecb3 100%);
+  border: 4px solid var(--gold); box-shadow: 0 4px 10px rgba(217,154,6,0.28), inset 0 0 0 3px #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 2.2rem;
+}
+.sticker.rare .sticker-face { border-color: var(--gold-dark); background: radial-gradient(circle at 35% 30%, #fff 0%, #fff3bf 45%, #ffd43b 100%); box-shadow: 0 0 16px 3px rgba(255,201,60,0.6), inset 0 0 0 3px #fff; }
+.sticker.sparkle .sticker-face::after { content: "✨"; position: absolute; top: -6px; right: 2px; font-size: 1.1rem; }
+.sticker.locked .sticker-face { background: #eef2f5; border-color: var(--silver); box-shadow: inset 0 0 0 3px #fff; filter: grayscale(1); opacity: 0.7; }
+.sticker.locked .sticker-emoji { opacity: 0.25; }
+.sticker-name { display: block; margin-top: 4px; font-size: 0.76rem; font-weight: 800; color: var(--ink); line-height: 1.25; }
+.sticker-pref { display: block; font-size: 0.66rem; color: var(--ink-soft); font-weight: 700; }
+.sticker-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.sticker-tab { border: 3px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 14px; font-weight: 800; font-size: 0.9rem; color: var(--ink-soft); }
+.sticker-tab.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+.sticker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); gap: 14px 8px; background: var(--card); border-radius: var(--radius-big); box-shadow: var(--shadow); padding: 18px 12px; }
+.sticker-group-label { grid-column: 1 / -1; font-weight: 800; color: var(--blue-dark); font-size: 0.96rem; border-bottom: 3px dotted var(--line); padding-bottom: 4px; margin-top: 6px; }
+
+/* モーダル＆共有フォーム */
+.modal { position: fixed; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.modal-backdrop { position: absolute; inset: 0; background: rgba(43,58,74,0.5); }
+.modal-box {
+  position: relative; background: var(--card); border-radius: var(--radius-big); box-shadow: var(--shadow);
+  max-width: 480px; width: 100%; max-height: 90vh; overflow-y: auto;
+  padding: 24px 22px; text-align: center; border-top: 10px solid var(--gold);
+}
+.modal-icon { font-size: 2.8rem; line-height: 1.1; }
+.modal-title { margin: 6px 0 4px; font-size: 1.3rem; font-weight: 800; color: var(--blue-dark); }
+.modal-meta { margin: 0 0 10px; color: var(--gold-dark); font-weight: 800; font-size: 0.88rem; }
+.modal-body { margin: 0 0 16px; text-align: left; line-height: 1.75; font-size: 0.96rem; }
+
+.share-tabs { display: flex; gap: 8px; margin: 12px 0; }
+.share-tab { flex: 1; padding: 10px; border-radius: 12px; border: 2px solid var(--line); background: #f8fafc; font-weight: 800; color: var(--ink-soft); }
+.share-tab.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+.form-group { text-align: left; margin-bottom: 12px; }
+.form-group label { display: block; font-size: 0.86rem; font-weight: 800; color: var(--ink); margin-bottom: 4px; }
+.form-control {
+  width: 100%; padding: 11px 14px; border: 2.5px solid var(--line); border-radius: 12px;
+  font-size: 1rem; font-weight: 700; color: var(--ink); background: #fff;
+}
+.form-control:focus { outline: none; border-color: var(--blue); }
+.share-status-box { padding: 10px 12px; border-radius: 12px; font-size: 0.88rem; font-weight: 700; margin: 10px 0; text-align: left; }
+.share-status-box.ok { background: #e6fcf0; color: var(--mint-dark); border: 2px solid var(--mint); }
+.share-status-box.err { background: #ffe3e3; color: var(--coral-dark); border: 2px solid var(--coral); }
+.share-status-box.info { background: #e7f4ff; color: var(--blue-dark); border: 2px solid var(--sky); }
+
+.sticker-toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 150;
+  background: var(--ink); color: #fff; border-radius: 999px; padding: 11px 20px;
+  display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 0.96rem;
+  box-shadow: 0 10px 26px rgba(43,58,74,0.35); border: 3px solid var(--gold); max-width: calc(100vw - 24px);
+}
+.map-loading { padding: 60px 16px; text-align: center; font-weight: 800; color: var(--blue-dark); }
+
+@media (max-width: 860px) {
+  .mode-grid { grid-template-columns: repeat(2, 1fr); }
+  .puzzle-layout { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  html { font-size: 15px; }
+  .app-title { font-size: 1.08rem; }
+  .quiz-choices { grid-template-columns: 1fr; }
+  .mode-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+}
+</style>
 </head>
 <body>
 <div id="app">
-
-  <!-- ===== ヘッダー ===== -->
+  <!-- ヘッダー -->
   <header class="app-header">
     <button id="btn-home" class="header-btn" type="button" aria-label="ホームへもどる">🏠</button>
     <h1 class="app-title">にほんちず<ruby>探検隊<rt>たんけんたい</rt></ruby>！</h1>
     <div class="header-right">
-      <span id="sticker-count-badge" class="sticker-badge" title="あつめたシールの数">🏅 <span id="sticker-count">0</span> まい</span>
-      <button id="btn-sound" class="header-btn" type="button" aria-label="音のオン・オフを切りかえる">🔊</button>
+      <button id="btn-open-share" class="header-btn header-btn-share" type="button">☁️ シール共有</button>
+      <span class="sticker-badge">🏅 <span id="sticker-count">0</span> まい</span>
+      <button id="btn-sound" class="header-btn" type="button" aria-label="音のオン・オフ">🔊</button>
     </div>
   </header>
 
   <main class="app-main">
-
-    <!-- ===== ホーム画面 ===== -->
+    <!-- ホーム画面 -->
     <section id="screen-home" class="screen active">
       <div class="home-hero">
-        <div class="hero-emoji" aria-hidden="true">🗾</div>
-        <h2 class="hero-title">日本の地理を たんけんしよう！</h2>
+        <div class="hero-emoji">🗾</div>
+        <h2 class="hero-title">本物の日本白地図で たんけんしよう！</h2>
         <p class="hero-text">
-          パズルとクイズで あそびながら、<ruby>都道府県<rt>とどうふけん</rt></ruby>・山・川・<ruby>気候<rt>きこう</rt></ruby>・<ruby>特産品<rt>とくさんひん</rt></ruby>をおぼえよう。<br>
-          クイズは ぜんぶで <strong>200もん</strong>！ クリアすると ごほうびシールが もらえるよ。
+          正確な日本の白地図と<ruby>県庁所在地<rt>けんちょうしょざいち</rt></ruby>ピン、<ruby>山脈<rt>さんみゃく</rt></ruby>・川・<ruby>雨温図<rt>うおんず</rt></ruby>で学べるよ！<br>
+          あつめたシールは「秘密の質問」で べつのスマホやタブレットにも共有できるよ。
         </p>
         <div class="home-progress">
           <div class="home-progress-label">
             <span>シール<ruby>収集中<rt>しゅうしゅうちゅう</rt></ruby></span>
-            <span id="home-progress-text">0 / 0 まい</span>
+            <span id="home-progress-text">0 / 134 まい</span>
           </div>
           <div class="progress-track"><div id="home-progress-fill" class="progress-fill"></div></div>
-          <p id="home-quiz-progress" class="home-quiz-progress">クイズ： 0 / 20 セット クリア</p>
+          <p id="home-quiz-progress" class="home-quiz-progress">クイズ： 0 / 12 セット クリア</p>
+        </div>
+        <div class="cloud-banner">
+          <span id="cloud-dot" class="cloud-dot"></span>
+          <span id="cloud-status-text">クラウド接続を準備中...</span>
         </div>
       </div>
 
       <div class="mode-grid">
         <button class="mode-card mode-puzzle" type="button" data-mode="puzzle">
-          <span class="mode-icon" aria-hidden="true">🗾</span>
-          <span class="mode-name">ちずパズル</span>
-          <span class="mode-desc"><ruby>地方<rt>ちほう</rt></ruby>・<ruby>都道府県<rt>とどうふけん</rt></ruby>・<ruby>県庁所在地<rt>けんちょうしょざいち</rt></ruby>・地形ピンを あてはめよう</span>
+          <span class="mode-icon">🗾</span>
+          <span class="mode-name">リアル白地図パズル</span>
+          <span class="mode-desc">本物の白地図に<ruby>地方<rt>ちほう</rt></ruby>・<ruby>都道府県<rt>とどうふけん</rt></ruby>・<ruby>県庁所在地<rt>けんちょうしょざいち</rt></ruby>ピン・地形をはめよう</span>
           <span class="mode-status" id="status-puzzle">ステージ 0 / 25 クリア</span>
         </button>
 
         <button class="mode-card mode-pref" type="button" data-mode="sets" data-genre="pref">
-          <span class="mode-icon" aria-hidden="true">🧩</span>
-          <span class="mode-name"><ruby>都道府県<rt>とどうふけん</rt></ruby>・形クイズ</span>
-          <span class="mode-desc">形のシルエットと <ruby>県庁所在地<rt>けんちょうしょざいち</rt></ruby>のクイズ（50もん）</span>
-          <span class="mode-status" id="status-pref">0 / 5 セット クリア</span>
+          <span class="mode-icon">🧩</span>
+          <span class="mode-name">本物の形・県庁クイズ</span>
+          <span class="mode-desc">正確なシルエットと<ruby>県庁所在地<rt>けんちょうしょざいち</rt></ruby>ピンのクイズ</span>
+          <span class="mode-status" id="status-pref">0 / 4 セット クリア</span>
         </button>
 
         <button class="mode-card mode-terrain" type="button" data-mode="sets" data-genre="terrain">
-          <span class="mode-icon" aria-hidden="true">⛰️</span>
-          <span class="mode-name">地形クイズ</span>
-          <span class="mode-desc">山・川・<ruby>湖<rt>みずうみ</rt></ruby>・<ruby>平野<rt>へいや</rt></ruby>・<ruby>盆地<rt>ぼんち</rt></ruby>のクイズ（50もん）</span>
-          <span class="mode-status" id="status-terrain">0 / 5 セット クリア</span>
+          <span class="mode-icon">⛰️</span>
+          <span class="mode-name">リアル地形クイズ</span>
+          <span class="mode-desc">本物の白地図のピンを見て山・川・湖・平野・盆地を当てよう</span>
+          <span class="mode-status" id="status-terrain">0 / 2 セット クリア</span>
         </button>
 
         <button class="mode-card mode-climate" type="button" data-mode="sets" data-genre="climate">
-          <span class="mode-icon" aria-hidden="true">🌦️</span>
-          <span class="mode-name"><ruby>気候<rt>きこう</rt></ruby>クイズ</span>
-          <span class="mode-desc"><ruby>雨温図<rt>うおんず</rt></ruby>を読みとくクイズ（40もん）</span>
-          <span class="mode-status" id="status-climate">0 / 4 セット クリア</span>
+          <span class="mode-icon">🌦️</span>
+          <span class="mode-name"><ruby>気候<rt>きこう</rt></ruby>・<ruby>雨温図<rt>うおんず</rt></ruby>クイズ</span>
+          <span class="mode-desc"><ruby>雨温図<rt>うおんず</rt></ruby>や季節風・海流を読みとくクイズ</span>
+          <span class="mode-status" id="status-climate">0 / 3 セット クリア</span>
         </button>
 
         <button class="mode-card mode-farm" type="button" data-mode="sets" data-genre="farm">
-          <span class="mode-icon" aria-hidden="true">🍎</span>
+          <span class="mode-icon">🍎</span>
           <span class="mode-name"><ruby>農産物<rt>のうさんぶつ</rt></ruby>・<ruby>特産物<rt>とくさんひん</rt></ruby>クイズ</span>
-          <span class="mode-desc">「なぜ そこで さかんなの？」理由まで学ぶクイズ（60もん）</span>
-          <span class="mode-status" id="status-farm">0 / 6 セット クリア</span>
+          <span class="mode-desc">「なぜ そこで さかんなの？」理由まで学ぶクイズ</span>
+          <span class="mode-status" id="status-farm">0 / 3 セット クリア</span>
         </button>
 
         <button class="mode-card mode-stickers" type="button" data-mode="stickers">
-          <span class="mode-icon" aria-hidden="true">📖</span>
-          <span class="mode-name">シール<ruby>帳<rt>ちょう</rt></ruby></span>
-          <span class="mode-desc">あつめた <ruby>特産品<rt>とくさんひん</rt></ruby>シールを 見る・<ruby>豆知識<rt>まめちしき</rt></ruby>を 読む</span>
+          <span class="mode-icon">📖</span>
+          <span class="mode-name">47県シール<ruby>帳<rt>ちょう</rt></ruby></span>
+          <span class="mode-desc">あつめた<ruby>特産品<rt>とくさんひん</rt></ruby>シールと<ruby>豆知識<rt>まめちしき</rt></ruby>（全134枚）</span>
           <span class="mode-status" id="status-stickers">シール 0 まい</span>
         </button>
       </div>
 
-      <div class="howto-card">
-        <h3>🎮 あそびかた</h3>
-        <ul>
-          <li>パズルは、ピースを <strong>ドラッグ</strong> して もっていくか、<strong>タップして えらんで → 場所をタップ</strong> でも 置けるよ。</li>
-          <li>クイズは 1セット 10もん。まちがえても だいじょうぶ、<ruby>解説<rt>かいせつ</rt></ruby>を 読んで おぼえよう。</li>
-          <li>クリアすると その<ruby>地方<rt>ちほう</rt></ruby>の シールが もらえるよ。<ruby>全問正解<rt>ぜんもんせいかい</rt></ruby>で ボーナスシールも！</li>
-          <li>あつめた シールは 「シール<ruby>帳<rt>ちょう</rt></ruby>」で 見られるよ。タップすると <ruby>豆知識<rt>まめちしき</rt></ruby>が 読めるよ。</li>
-        </ul>
-      </div>
-
-      <footer class="app-footer">
-        <p class="footer-note">すすみ具合は このブラウザに 自動で 保存されます。</p>
-        <button id="btn-reset-data" class="btn btn-ghost btn-small" type="button">データを けす（さいしょから）</button>
+      <footer style="text-align:center; margin-top:16px;">
+        <button id="btn-home-share" class="btn btn-gold btn-small" type="button" style="margin-right:8px;">☁️ べつの端末とシールを共有する</button>
+        <button id="btn-reset-data" class="btn btn-ghost btn-small" type="button">データを けす</button>
       </footer>
     </section>
 
-    <!-- ===== パズル：ステージ選択画面 ===== -->
+    <!-- パズル：ステージ選択 -->
     <section id="screen-stages" class="screen">
       <div class="screen-head">
         <button class="btn btn-back" type="button" data-back="home">← もどる</button>
-        <h2 class="screen-title">🗾 ちずパズル：ステージを えらぼう</h2>
+        <h2 class="screen-title">🗾 リアル白地図パズル：ステージを えらぼう</h2>
       </div>
-      <p class="screen-subtitle">ピースを 正しい場所に はめよう。ドラッグでも、タップ→タップでも 置けるよ。</p>
-      <div id="stages-list" class="stage-list"><!-- app.js が生成 --></div>
+      <p class="screen-subtitle">ドラッグ＆ドロップでも、ピースをタップ→地図の場所をタップでも置けるよ！</p>
+      <div id="stages-list" class="stage-list"></div>
     </section>
 
-    <!-- ===== クイズ：セット選択画面 ===== -->
+    <!-- クイズ：セット選択 -->
     <section id="screen-sets" class="screen">
       <div class="screen-head">
         <button class="btn btn-back" type="button" data-back="home">← もどる</button>
         <h2 class="screen-title" id="sets-title">クイズ：セットを えらぼう</h2>
       </div>
-      <p class="screen-subtitle" id="sets-subtitle">1セット 10もん。好きなセットから ちょうせんできるよ。</p>
-      <div id="sets-list" class="stage-list"><!-- app.js が生成 --></div>
+      <p class="screen-subtitle">1セット10もん！全問正解するとレアシールがもらえるよ。</p>
+      <div id="sets-list" class="stage-list"></div>
     </section>
 
-    <!-- ===== パズル画面 ===== -->
+    <!-- パズル画面 -->
     <section id="screen-puzzle" class="screen">
       <div class="screen-head">
         <button class="btn btn-back" type="button" data-back="stages">← ステージ一覧</button>
         <h2 class="screen-title" id="puzzle-title">ちずパズル</h2>
       </div>
       <p class="puzzle-instruction" id="puzzle-instruction">ピースを 正しい場所に はめよう！</p>
-
       <div class="puzzle-progress-row">
         <span id="puzzle-progress" class="puzzle-progress">あと 0 こ</span>
         <div class="puzzle-actions">
@@ -139,48 +432,41 @@
           <button id="btn-puzzle-reset" class="btn btn-sub btn-small" type="button">🔄 はじめから</button>
         </div>
       </div>
-
       <div class="puzzle-layout">
-        <div id="puzzle-map" class="puzzle-map" aria-label="パズルの地図"><!-- app.js が SVG を生成 --></div>
+        <div id="puzzle-map" class="puzzle-map"></div>
         <div class="puzzle-tray-wrap">
-          <p class="tray-label">ピース置き場（タップで えらんでね）</p>
-          <div id="puzzle-tray" class="puzzle-tray"><!-- app.js がピースを生成 --></div>
+          <p class="tray-label">ピース置き場（ドラッグ または タップ）</p>
+          <div id="puzzle-tray" class="puzzle-tray"></div>
         </div>
       </div>
-      <p id="puzzle-message" class="puzzle-message" aria-live="polite"></p>
+      <p id="puzzle-message" class="puzzle-message"></p>
     </section>
 
-    <!-- ===== クイズ画面 ===== -->
+    <!-- クイズ画面 -->
     <section id="screen-quiz" class="screen">
       <div class="screen-head">
         <button class="btn btn-back" type="button" data-back="sets">← セット一覧</button>
         <h2 class="screen-title" id="quiz-set-title">クイズ</h2>
       </div>
-
       <div class="quiz-top">
         <span id="quiz-counter" class="quiz-counter">もんだい 1 / 10</span>
         <span id="quiz-score" class="quiz-score">⭐ 0</span>
       </div>
       <div class="progress-track quiz-track"><div id="quiz-progress-fill" class="progress-fill"></div></div>
-
       <div class="quiz-chips">
         <span id="quiz-genre-chip" class="chip chip-genre">クイズ</span>
         <span id="quiz-region-chip" class="chip chip-region">全国</span>
       </div>
-
       <div class="quiz-card">
-        <p id="quiz-question" class="quiz-question">もんだい文が ここに 出ます。</p>
+        <p id="quiz-question" class="quiz-question"></p>
         <div id="quiz-visual" class="quiz-visual hidden">
-          <!-- シルエットSVG や 地図 が入る場所 -->
           <div id="quiz-visual-inner"></div>
-          <!-- 雨温図用キャンバス -->
           <canvas id="climate-canvas" class="climate-canvas hidden" width="640" height="420"></canvas>
           <p id="quiz-visual-caption" class="quiz-visual-caption"></p>
         </div>
-        <div id="quiz-choices" class="quiz-choices"><!-- app.js が選択肢ボタンを生成 --></div>
-        <p id="quiz-feedback" class="quiz-feedback" aria-live="polite"></p>
+        <div id="quiz-choices" class="quiz-choices"></div>
+        <p id="quiz-feedback" class="quiz-feedback"></p>
       </div>
-
       <div id="quiz-explanation" class="explanation-panel hidden">
         <h3 id="explanation-title" class="explanation-title">💡 かいせつ</h3>
         <p id="explanation-text" class="explanation-text"></p>
@@ -188,16 +474,16 @@
       </div>
     </section>
 
-    <!-- ===== 結果画面 ===== -->
+    <!-- 結果画面 -->
     <section id="screen-result" class="screen">
       <div class="result-card">
-        <div class="result-emoji" id="result-emoji" aria-hidden="true">🎉</div>
+        <div class="result-emoji" id="result-emoji">🎉</div>
         <h2 class="result-title" id="result-title">クリア！</h2>
-        <div class="result-stars" id="result-stars" aria-label="星の数">☆☆☆</div>
-        <p class="result-score" id="result-score">10もん中 10もん 正解！</p>
+        <div class="result-stars" id="result-stars">☆☆☆</div>
+        <p class="result-score" id="result-score"></p>
         <p class="result-message" id="result-message"></p>
-        <div id="result-stickers-wrap" class="result-stickers-wrap hidden">
-          <h3>🎁 もらったシール</h3>
+        <div id="result-stickers-wrap" class="hidden">
+          <h3 style="color:var(--gold-dark); margin:12px 0 6px;">🎁 もらったシール</h3>
           <div id="result-stickers" class="result-stickers"></div>
         </div>
         <div class="result-actions">
@@ -208,46 +494,1567 @@
       </div>
     </section>
 
-    <!-- ===== シール帳画面 ===== -->
+    <!-- シール帳 -->
     <section id="screen-stickers" class="screen">
       <div class="screen-head">
         <button class="btn btn-back" type="button" data-back="home">← もどる</button>
         <h2 class="screen-title">📖 47<ruby>都道府県<rt>とどうふけん</rt></ruby>・<ruby>特産品<rt>とくさんひん</rt></ruby>シール<ruby>帳<rt>ちょう</rt></ruby></h2>
       </div>
-      <p class="screen-subtitle" id="sticker-summary">シールを あつめよう！</p>
-      <div id="sticker-tabs" class="sticker-tabs"><!-- app.js が地方タブを生成 --></div>
-      <div id="sticker-grid" class="sticker-grid"><!-- app.js がシールを生成 --></div>
+      <p class="screen-subtitle" id="sticker-summary"></p>
+      <div id="sticker-tabs" class="sticker-tabs"></div>
+      <div id="sticker-grid" class="sticker-grid"></div>
     </section>
-
   </main>
 </div>
 
-<!-- ===== 豆知識モーダル ===== -->
-<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-  <div class="modal-backdrop" id="modal-backdrop"></div>
+<!-- 豆知識モーダル -->
+<div id="modal-trivia" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-backdrop" data-close="modal-trivia"></div>
   <div class="modal-box">
-    <div class="modal-icon" id="modal-icon" aria-hidden="true">🍎</div>
-    <h3 class="modal-title" id="modal-title">シール名</h3>
+    <div class="modal-icon" id="modal-icon">🍎</div>
+    <h3 class="modal-title" id="modal-title"></h3>
     <p class="modal-meta" id="modal-meta"></p>
     <p class="modal-body" id="modal-body"></p>
-    <button id="btn-modal-close" class="btn btn-primary btn-big" type="button">とじる</button>
+    <button class="btn btn-primary btn-big" type="button" data-close="modal-trivia">とじる</button>
   </div>
 </div>
 
-<!-- ===== シール獲得トースト ===== -->
-<div id="sticker-toast" class="sticker-toast hidden" aria-live="polite">
-  <span class="toast-icon" id="toast-icon">🍎</span>
-  <span class="toast-text" id="toast-text">シールを ゲット！</span>
+<!-- Firebase 秘密の質問・シール共有モーダル -->
+<div id="modal-share" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-backdrop" data-close="modal-share"></div>
+  <div class="modal-box">
+    <div class="modal-icon">☁️🔐</div>
+    <h3 class="modal-title">べつの端末と シールを共有しよう！</h3>
+    <p style="font-size:0.86rem; color:var(--ink-soft); margin:0 0 8px;">
+      「あいことば」と「秘密の質問」をきめて保存すると、べつのスマホやタブレットでも同じシール帳であそべるよ！
+    </p>
+    <div class="share-tabs">
+      <button type="button" class="share-tab active" id="tab-share-save">📤 シールをクラウドに保存</button>
+      <button type="button" class="share-tab" id="tab-share-load">📥 べつの端末からひきつぐ</button>
+    </div>
+
+    <!-- 保存タブ -->
+    <div id="panel-share-save">
+      <div class="form-group">
+        <label for="save-keyword">① じぶんの「あいことば」（ニックネーム＋数字など）</label>
+        <input id="save-keyword" class="form-control" type="text" placeholder="例：たろう2026" maxlength="24">
+      </div>
+      <div class="form-group">
+        <label for="save-question">② 秘密の質問をえらぼう</label>
+        <select id="save-question" class="form-control">
+          <option value="いちばんすきな食べものは？">いちばんすきな食べものは？</option>
+          <option value="いちばんすきな動物は？">いちばんすきな動物は？</option>
+          <option value="いちばんすきな色は？">いちばんすきな色は？</option>
+          <option value="行ってみたい都道府県は？">行ってみたい都道府県は？</option>
+          <option value="おうちのペットやぬいぐるみの名前は？">おうちのペットやぬいぐるみの名前は？</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="save-answer">③ 秘密の質問のこたえ（ひらがな・カタカナ・数字OK）</label>
+        <input id="save-answer" class="form-control" type="text" placeholder="例：りんご" maxlength="30">
+      </div>
+      <button id="btn-do-cloud-save" class="btn btn-mint btn-big" type="button" style="width:100%;">☁️ この内容でクラウドに保存する</button>
+    </div>
+
+    <!-- 復元タブ -->
+    <div id="panel-share-load" class="hidden">
+      <div class="form-group">
+        <label for="load-keyword">① 保存したときの「あいことば」</label>
+        <div style="display:flex; gap:8px;">
+          <input id="load-keyword" class="form-control" type="text" placeholder="例：たろう2026" maxlength="24">
+          <button id="btn-check-question" class="btn btn-sub btn-small" type="button" style="white-space:nowrap;">質問をしらべる</button>
+        </div>
+      </div>
+      <div id="load-question-area" class="hidden">
+        <div class="share-status-box info" id="load-question-display">秘密の質問：</div>
+        <div class="form-group">
+          <label for="load-answer">② 秘密の質問のこたえ</label>
+          <input id="load-answer" class="form-control" type="text" placeholder="こたえを入力してね" maxlength="30">
+        </div>
+        <button id="btn-do-cloud-load" class="btn btn-primary btn-big" type="button" style="width:100%;">✨ シールをひきつぐ（合体する）</button>
+      </div>
+    </div>
+
+    <div id="share-status" class="share-status-box hidden"></div>
+    <button class="btn btn-sub btn-small" type="button" data-close="modal-share" style="margin-top:10px;">とじる</button>
+  </div>
 </div>
 
-<noscript>
-  <p style="text-align:center; padding:1rem;">このアプリは JavaScript を使います。ブラウザの設定で JavaScript を有効にしてください。</p>
-</noscript>
+<!-- データリセット確認モーダル（window.confirmの代わり） -->
+<div id="modal-reset" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-backdrop" data-close="modal-reset"></div>
+  <div class="modal-box">
+    <div class="modal-icon">⚠️</div>
+    <h3 class="modal-title">データを さいしょからにしますか？</h3>
+    <p class="modal-body" style="text-align:center;">集めたシールや クリアの記録が ぜんぶ 消えます。（クラウドに共有保存したデータは残ります）</p>
+    <div style="display:flex; gap:10px; justify-content:center;">
+      <button class="btn btn-sub" type="button" data-close="modal-reset">やめる</button>
+      <button id="btn-confirm-reset" class="btn btn-danger" type="button">けす</button>
+    </div>
+  </div>
+</div>
 
-<script src="map_data.js"></script>
-<script src="sticker_data.js"></script>
-<script src="quiz_data_1.js"></script>
-<script src="quiz_data_2.js"></script>
-<script src="app.js"></script>
+<!-- トースト -->
+<div id="sticker-toast" class="sticker-toast hidden">
+  <span id="toast-icon">🍎</span>
+  <span id="toast-text">シールを ゲット！</span>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+/* =========================================================================
+   0. Firebase 初期化（環境提供の設定を優先、GitHub Pages等で使う場合は下に設定を記入可）
+   ========================================================================= */
+// ご自身のFirebaseプロジェクトをGitHub Pages等で使う場合は、以下のオブジェクトに値を設定してください
+const MANUAL_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyASkruNPvKoR-umOoKjbFL_1x_TvfC6Rhk",
+  authDomain: "japan-map-app-38685.firebaseapp.com",
+  projectId: "japan-map-app-38685",
+  storageBucket: "japan-map-app-38685.firebasestorage.app",
+  messagingSenderId: "102069484520",
+  appId: "1:102069484520:web:cf6172aad3a59ffd1b825d"
+};
+
+const appId = typeof __app_id !== "undefined" ? __app_id : "nihon-chizu-tankentai";
+let db = null, auth = null, currentUser = null;
+
+async function initFirebase() {
+  const dot = document.getElementById("cloud-dot");
+  const txt = document.getElementById("cloud-status-text");
+  try {
+    let config = null;
+    if (typeof __firebase_config !== "undefined" && __firebase_config) {
+      config = JSON.parse(__firebase_config);
+    } else if (MANUAL_FIREBASE_CONFIG) {
+      config = MANUAL_FIREBASE_CONFIG;
+    }
+    if (!config) {
+      txt.textContent = "オフラインモード（Firebase設定を入れると他端末共有が使えます）";
+      return;
+    }
+    const app = initializeApp(config);
+    auth = getAuth(app);
+    db = getFirestore(app);
+    // RULE 3: 必ず最初に認証を完了させる
+    if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+      await signInWithCustomToken(auth, __initial_auth_token);
+    } else {
+      await signInAnonymously(auth);
+    }
+    currentUser = auth.currentUser;
+    dot.classList.add("ok");
+    txt.textContent = "クラウド接続OK！秘密の質問でシールを共有できます";
+    await loadUserProgressFromCloud();
+  } catch (err) {
+    console.error("Firebase init error:", err);
+    txt.textContent = "クラウド未接続（このセッション内で遊べます）";
+  }
+}
+
+/* SHA-256ハッシュ生成（秘密の質問の答えを安全に照合） */
+async function hashText(str) {
+  const norm = str.trim().toLowerCase().replace(/\s+/g, "");
+  const buf = new TextEncoder().encode(norm);
+  const hash = await crypto.subtle.digest("SHA-256", buf);
+  return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+/* あいことばを安全なFirestoreドキュメントIDに変換 */
+async function keywordToDocId(keyword) {
+  const h = await hashText("kw:" + keyword);
+  return "share_" + h.slice(0, 24);
+}
+
+/* =========================================================================
+   1. 本物の日本白地図データ読み込み（D3.js + TopoJSON / 2段フォールバック）
+   ========================================================================= */
+const TOPO_URLS = [
+  "https://cdn.jsdelivr.net/gh/dataofjapan/land@master/japan.topojson",
+  "https://raw.githubusercontent.com/dataofjapan/land/master/japan.topojson"
+];
+let JAPAN_FEATURES = null; // 47都道府県のGeoJSON配列
+let mapLoadingPromise = null;
+
+async function ensureJapanMap() {
+  if (JAPAN_FEATURES) return JAPAN_FEATURES;
+  if (mapLoadingPromise) return mapLoadingPromise;
+  mapLoadingPromise = (async () => {
+    for (const url of TOPO_URLS) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const topo = await res.json();
+        const feats = topojson.feature(topo, topo.objects.japan).features;
+        // PREFECTURES と紐づけ
+        feats.forEach(f => {
+          const nm = f.properties.nam_ja || "";
+          const pref = PREFECTURES.find(p => p.name === nm || p.jis === f.properties.id);
+          if (pref) f.properties.prefId = pref.id;
+        });
+        JAPAN_FEATURES = feats;
+        return feats;
+      } catch (e) { /* 次のCDNへ */ }
+    }
+    throw new Error("日本地図データの読み込みに失敗しました");
+  })();
+  return mapLoadingPromise;
+}
+
+/* =========================================================================
+   2. 地理マスターデータ（47都道府県・正確な県庁所在地緯度経度・8地方・地形）
+   ========================================================================= */
+const REGIONS = [
+  { id: "hokkaido", name: "北海道地方", short: "北海道", color: "#4fc3f7" },
+  { id: "tohoku",   name: "東北地方",   short: "東北",   color: "#66bb6a" },
+  { id: "kanto",    name: "関東地方",   short: "関東",   color: "#ff8a65" },
+  { id: "chubu",    name: "中部地方",   short: "中部",   color: "#ffb74d" },
+  { id: "kinki",    name: "近畿地方",   short: "近畿",   color: "#ba68c8" },
+  { id: "chugoku",  name: "中国地方",   short: "中国",   color: "#4db6ac" },
+  { id: "shikoku",  name: "四国地方",   short: "四国",   color: "#f06292" },
+  { id: "kyushu",   name: "九州・沖縄地方", short: "九州・沖縄", color: "#7986cb" }
+];
+
+// [jis, id, name, capital, region, capLon, capLat, hint]
+const PREFS_RAW = [
+  [1,"hokkaido","北海道","札幌市","hokkaido",141.3469,43.0642,"日本で一番大きな都道府県。牛乳やじゃがいもが日本一！"],
+  [2,"aomori","青森県","青森市","tohoku",140.7400,40.8244,"本州の一番北にあり、りんごの生産量が日本一！"],
+  [3,"iwate","岩手県","盛岡市","tohoku",141.1527,39.7036,"北海道のつぎに面積が広い県。リアス海岸や平泉が有名。"],
+  [4,"miyagi","宮城県","仙台市","tohoku",140.8721,38.2688,"仙台市は東北一の都市。日本三景の松島があるよ。"],
+  [5,"akita","秋田県","秋田市","tohoku",140.1024,39.7186,"日本海に面し、お米（あきたこまち）や田沢湖が有名。"],
+  [6,"yamagata","山形県","山形市","tohoku",140.3633,38.2404,"さくらんぼの生産量が日本一！最上川が流れるよ。"],
+  [7,"fukushima","福島県","福島市","tohoku",140.4676,37.7503,"ももの名産地で、猪苗代湖や会津盆地があるよ。"],
+  [8,"ibaraki","茨城県","水戸市","kanto",140.4468,36.3418,"納豆とメロンが有名。霞ヶ浦や筑波山があるよ。"],
+  [9,"tochigi","栃木県","宇都宮市","kanto",139.8836,36.5657,"いちごの生産量が日本一！日光東照宮があるよ。"],
+  [10,"gunma","群馬県","前橋市","kanto",139.0608,36.3911,"こんにゃくや草津温泉、嬬恋キャベツで有名。"],
+  [11,"saitama","埼玉県","さいたま市","kanto",139.6489,35.8569,"海に面していない内陸県。深谷ねぎや川越が有名。"],
+  [12,"chiba","千葉県","千葉市","kanto",140.1233,35.6051,"落花生の生産量が日本一！房総半島が南にのびるよ。"],
+  [13,"tokyo","東京都","新宿区","kanto",139.6917,35.6895,"日本の首都！都庁は新宿区にあり、人口が一番多いよ。"],
+  [14,"kanagawa","神奈川県","横浜市","kanto",139.6425,35.4475,"横浜港や鎌倉の大仏、箱根温泉で有名だよ。"],
+  [15,"niigata","新潟県","新潟市","chubu",139.0236,37.9026,"信濃川と越後平野があり、コシヒカリの名産地。佐渡島もあるよ。"],
+  [16,"toyama","富山県","富山市","chubu",137.2113,36.6953,"立山連峰と黒部ダム、チューリップが有名だよ。"],
+  [17,"ishikawa","石川県","金沢市","chubu",136.6256,36.5947,"北に能登半島が突き出ていて、金沢市には兼六園があるよ。"],
+  [18,"fukui","福井県","福井市","chubu",136.2219,36.0652,"恐竜の化石や鯖江のめがね、越前がにが有名だよ。"],
+  [19,"yamanashi","山梨県","甲府市","chubu",138.5684,35.6642,"ぶどうとももの生産量が日本一！甲府盆地があるよ。"],
+  [20,"nagano","長野県","長野市","chubu",138.1812,36.6513,"日本アルプスに囲まれた内陸県。高原野菜のレタスが有名。"],
+  [21,"gifu","岐阜県","岐阜市","chubu",136.7223,35.3912,"白川郷の合掌造りや飛騨牛で有名な内陸県だよ。"],
+  [22,"shizuoka","静岡県","静岡市","chubu",138.3831,34.9769,"お茶の生産量が日本一！富士山と伊豆半島があるよ。"],
+  [23,"aichi","愛知県","名古屋市","chubu",136.9066,35.1802,"自動車工業が日本一さかん！名古屋城があるよ。"],
+  [24,"mie","三重県","津市","kinki",136.5086,34.7303,"伊勢神宮や志摩の真珠養殖が有名。津市は日本一短い市名。"],
+  [25,"shiga","滋賀県","大津市","kinki",135.8686,35.0045,"真ん中に日本一大きな湖「琵琶湖」があるよ。"],
+  [26,"kyoto","京都府","京都市","kinki",135.7556,35.0212,"昔の都。金閣寺や清水寺など世界遺産がたくさんあるよ。"],
+  [27,"osaka","大阪府","大阪市","kinki",135.5200,34.6863,"西日本で一番大きな都市。大阪城やたこ焼きが有名。"],
+  [28,"hyogo","兵庫県","神戸市","kinki",135.1830,34.6913,"日本海と瀬戸内海の両方に面し、姫路城や淡路島があるよ。"],
+  [29,"nara","奈良県","奈良市","kinki",135.8327,34.6851,"東大寺の大仏や法隆寺、奈良公園のシカが有名だよ。"],
+  [30,"wakayama","和歌山県","和歌山市","kinki",135.1675,34.2260,"みかんとうめの生産量が日本一！紀伊半島の南にあるよ。"],
+  [31,"tottori","鳥取県","鳥取市","chugoku",134.2383,35.5036,"鳥取砂丘と二十世紀梨が有名。人口が一番少ない県。"],
+  [32,"shimane","島根県","松江市","chugoku",133.0505,35.4723,"出雲大社や、しじみが有名な宍道湖があるよ。"],
+  [33,"okayama","岡山県","岡山市","chugoku",133.9344,34.6618,"晴れの日が多く「晴れの国」とよばれ、白桃やマスカットが有名。"],
+  [34,"hiroshima","広島県","広島市","chugoku",132.4596,34.3966,"厳島神社と原爆ドームがあり、かきの養殖が日本一！"],
+  [35,"yamaguchi","山口県","山口市","chugoku",131.4714,34.1858,"本州の一番西にある県。秋吉台や下関のふぐが有名。"],
+  [36,"tokushima","徳島県","徳島市","shikoku",134.5593,34.0658,"阿波おどりや鳴門のうずしお、すだちが有名だよ。"],
+  [37,"kagawa","香川県","高松市","shikoku",134.0434,34.3401,"日本で一番面積が小さい県。さぬきうどんとため池が有名。"],
+  [38,"ehime","愛媛県","松山市","shikoku",132.7657,33.8416,"みかん・伊予柑の産地で、道後温泉があるよ。"],
+  [39,"kochi","高知県","高知市","shikoku",133.5311,33.5597,"太平洋に面し、かつおや四万十川、なすの促成栽培が有名。"],
+  [40,"fukuoka","福岡県","福岡市","kyushu",130.4181,33.6064,"九州で一番人口が多い県。博多ラーメンや明太子が有名。"],
+  [41,"saga","佐賀県","佐賀市","kyushu",130.2988,33.2494,"有明海の海苔や、有田焼・吉野ヶ里遺跡が有名だよ。"],
+  [42,"nagasaki","長崎県","長崎市","kyushu",129.8737,32.7448,"島や半島がとても多い県。カステラや出島が有名。"],
+  [43,"kumamoto","熊本県","熊本市","kyushu",130.7417,32.7898,"阿蘇山と熊本城があり、すいかとトマトが日本一！"],
+  [44,"oita","大分県","大分市","kyushu",131.6126,33.2382,"別府・湯布院など温泉の数が日本一！「おんせん県」だよ。"],
+  [45,"miyazaki","宮崎県","宮崎市","kyushu",131.4239,31.9111,"暖かく日照時間が長く、ピーマンやマンゴーが有名。"],
+  [46,"kagoshima","鹿児島県","鹿児島市","kyushu",130.5581,31.5602,"桜島やシラス台地があり、さつまいもと黒豚が日本一！"],
+  [47,"okinawa","沖縄県","那覇市","kyushu",127.6809,26.2124,"日本の一番南西にあり、サンゴ礁の海や首里城が有名。"]
+];
+const PREFECTURES = PREFS_RAW.map(p => ({ jis:p[0], id:p[1], name:p[2], capital:p[3], region:p[4], lon:p[5], lat:p[6], hint:p[7] }));
+const PREF_BY_ID = Object.fromEntries(PREFECTURES.map(p => [p.id, p]));
+const REGION_BY_ID = Object.fromEntries(REGIONS.map(r => [r.id, r]));
+
+/* 地方ごとの正確な緯度経度ベースの地形データ（山脈・川・湖・平野・盆地） */
+const TERRAIN = {
+  hokkaido: [
+    { id:"taisetsu", name:"大雪山系", type:"mt", lon:142.85, lat:43.66, coords:[[142.6,43.5],[142.86,43.66],[143.1,43.75]], fact:"北海道の真ん中にある「北海道の屋根」。旭岳があります。" },
+    { id:"hidaka", name:"日高山脈", type:"mt", lon:142.8, lat:42.6, coords:[[142.65,43.0],[142.8,42.6],[143.1,42.1]], fact:"北海道の中央から南へ連なるけわしい山脈です。" },
+    { id:"ishikari-rv", name:"石狩川", type:"rv", lon:141.75, lat:43.4, coords:[[142.8,43.7],[142.3,43.78],[141.8,43.5],[141.35,43.25]], fact:"北海道一長く、日本で3番目に長い川（268km）です。" },
+    { id:"ishikari-pl", name:"石狩平野", type:"pl", lon:141.55, lat:43.05, fact:"札幌市があり、お米や野菜づくりがさかんな平野です。" },
+    { id:"tokachi-pl", name:"十勝平野", type:"pl", lon:143.2, lat:42.9, fact:"じゃがいも・小麦・てんさいの大規模な畑作地帯です。" },
+    { id:"konsen", name:"根釧台地", type:"pl", lon:144.8, lat:43.35, fact:"広大な牧草地と格子状の防風林がある酪農地帯です。" },
+    { id:"mashu", name:"摩周湖", type:"lk", lon:144.53, lat:43.58, fact:"世界有数の透明度をほこるカルデラ湖です。" }
+  ],
+  tohoku: [
+    { id:"ou-mt", name:"奥羽山脈", type:"mt", lon:140.75, lat:39.2, coords:[[140.85,40.6],[140.8,39.8],[140.7,39.0],[140.45,38.1],[140.15,37.4]], fact:"東北の背骨のように南北にのびる日本一長い山脈です。" },
+    { id:"kitakami-rv", name:"北上川", type:"rv", lon:141.15, lat:39.3, coords:[[141.2,40.0],[141.15,39.7],[141.13,39.0],[141.3,38.4]], fact:"岩手県から宮城県へ流れる東北で一番長い川です。" },
+    { id:"mogami-rv", name:"最上川", type:"rv", lon:140.1, lat:38.7, coords:[[140.1,37.9],[140.25,38.3],[140.2,38.75],[139.82,38.92]], fact:"山形県を流れる大きな川で、松尾芭蕉の俳句で有名です。" },
+    { id:"sendai-pl", name:"仙台平野", type:"pl", lon:140.95, lat:38.2, fact:"宮城県の太平洋側に広がる、ブランド米の産地です。" },
+    { id:"shonai-pl", name:"庄内平野", type:"pl", lon:139.88, lat:38.82, fact:"最上川の下流に広がり、「つや姫」など米づくりがさかんです。" },
+    { id:"aizu-bs", name:"会津盆地", type:"bs", lon:139.9, lat:37.52, fact:"福島県西部の盆地。昼夜の気温差が大きく米や果物に向きます。" },
+    { id:"tazawa-lk", name:"田沢湖", type:"lk", lon:140.66, lat:39.72, fact:"秋田県にある日本で一番深い湖（深さ423m）です。" }
+  ],
+  kanto: [
+    { id:"kanto-pl", name:"関東平野", type:"pl", lon:139.7, lat:36.05, fact:"日本で一番広い平野。大都市が集まり約4,300万人が暮らします。" },
+    { id:"tone-rv", name:"利根川", type:"rv", lon:139.8, lat:36.18, coords:[[139.05,36.8],[139.1,36.35],[139.7,36.18],[140.3,35.88],[140.85,35.74]], fact:"流域面積が日本一の川で、「坂東太郎」とよばれます。" },
+    { id:"tama-rv", name:"多摩川", type:"rv", lon:139.45, lat:35.65, coords:[[138.95,35.8],[139.3,35.7],[139.6,35.6],[139.78,35.53]], fact:"東京都と神奈川県の境を流れて東京湾に出る川です。" },
+    { id:"kasumigaura", name:"霞ヶ浦", type:"lk", lon:140.42, lat:36.03, fact:"茨城県にある日本で2番目に大きな湖です。" },
+    { id:"tsukuba-mt", name:"筑波山", type:"mt", lon:140.1, lat:36.22, fact:"茨城県にある標高877mの山。「西の富士、東の筑波」とよばれます。" },
+    { id:"kanto-mt", name:"関東山地", type:"mt", lon:138.9, lat:35.95, coords:[[138.75,36.15],[138.95,35.9],[139.1,35.65]], fact:"関東平野の西側にそびえる山地です。" }
+  ],
+  chubu: [
+    { id:"hida-mt", name:"飛騨山脈", type:"mt", lon:137.65, lat:36.55, coords:[[137.75,36.8],[137.65,36.55],[137.6,36.25]], fact:"「北アルプス」とよばれ、3,000m級の山々が連なります。" },
+    { id:"akaishi-mt", name:"赤石山脈", type:"mt", lon:138.2, lat:35.65, coords:[[138.23,35.8],[138.18,35.55],[138.1,35.3]], fact:"「南アルプス」とよばれ、日本で2番目に高い北岳があります。" },
+    { id:"fuji-mt", name:"富士山", type:"mt", lon:138.73, lat:35.36, fact:"標高3,776m、日本で一番高い山で世界遺産です。" },
+    { id:"shinano-rv", name:"信濃川", type:"rv", lon:138.6, lat:37.1, coords:[[138.45,36.15],[138.2,36.65],[138.75,37.25],[139.05,37.93]], fact:"長さ367km、日本で一番長い川。長野では千曲川とよばれます。" },
+    { id:"echigo-pl", name:"越後平野", type:"pl", lon:139.05, lat:37.75, fact:"信濃川の下流に広がる、コシヒカリの大産地です。" },
+    { id:"nobi-pl", name:"濃尾平野", type:"pl", lon:136.78, lat:35.22, fact:"木曽三川の下流に広がり、名古屋市がある平野です。" },
+    { id:"kofu-bs", name:"甲府盆地", type:"bs", lon:138.58, lat:35.65, fact:"山梨県の中央にあり、ぶどうやももの栽培が日本一です。" }
+  ],
+  kinki: [
+    { id:"biwa-lk", name:"琵琶湖", type:"lk", lon:136.1, lat:35.25, fact:"滋賀県にある日本一大きな湖。「近畿の水がめ」です。" },
+    { id:"yodo-rv", name:"淀川", type:"rv", lon:135.65, lat:34.85, coords:[[135.9,34.98],[135.72,34.9],[135.58,34.78],[135.42,34.68]], fact:"琵琶湖から大阪湾へ流れる近畿地方の大動脈です。" },
+    { id:"osaka-pl", name:"大阪平野", type:"pl", lon:135.53, lat:34.67, fact:"淀川の下流に広がり、大阪市がある平野です。" },
+    { id:"kyoto-bs", name:"京都盆地", type:"bs", lon:135.75, lat:35.0, fact:"三方を山に囲まれ、夏は暑く冬は底冷えする盆地です。" },
+    { id:"nara-bs", name:"奈良盆地", type:"bs", lon:135.8, lat:34.58, fact:"東大寺や古墳など古い歴史が残る盆地です。" },
+    { id:"kii-mt", name:"紀伊山地", type:"mt", lon:135.8, lat:34.1, coords:[[135.6,34.25],[135.85,34.1],[136.05,33.9]], fact:"雨がとても多く、林業や世界遺産の熊野古道があります。" }
+  ],
+  chugoku: [
+    { id:"chugoku-mt", name:"中国山地", type:"mt", lon:133.0, lat:35.05, coords:[[131.6,34.4],[132.5,34.85],[133.4,35.15],[134.2,35.25]], fact:"中国地方を山陰（日本海側）と山陽（瀬戸内側）に分けます。" },
+    { id:"daisen", name:"大山", type:"mt", lon:133.54, lat:35.37, fact:"鳥取県にある標高1,729mの山で、中国地方で一番高い山です。" },
+    { id:"tottori-dunes", name:"鳥取砂丘", type:"pl", lon:134.23, lat:35.54, fact:"日本海からの風と川が運んだ砂でできた日本最大級の砂丘です。" },
+    { id:"shinji-lk", name:"宍道湖", type:"lk", lon:132.96, lat:35.44, fact:"島根県にある汽水湖で、しじみの漁獲量が日本一です。" },
+    { id:"ota-rv", name:"太田川", type:"rv", lon:132.45, lat:34.48, coords:[[132.2,34.68],[132.45,34.52],[132.45,34.38]], fact:"広島市を流れ、大きな三角州（デルタ）をつくっています。" },
+    { id:"okayama-pl", name:"岡山平野", type:"pl", lon:133.9, lat:34.62, fact:"晴れの日が多く、白桃やマスカットの産地になっています。" }
+  ],
+  shikoku: [
+    { id:"shikoku-mt", name:"四国山地", type:"mt", lon:133.4, lat:33.75, coords:[[132.7,33.55],[133.3,33.78],[134.1,33.85]], fact:"四国の真ん中を東西に走り、北と南で雨の量を大きく分けます。" },
+    { id:"ishizuchi", name:"石鎚山", type:"mt", lon:133.11, lat:33.77, fact:"愛媛県にある標高1,982mの山で、西日本で一番高い山です。" },
+    { id:"yoshino-rv", name:"吉野川", type:"rv", lon:134.0, lat:34.05, coords:[[133.3,33.78],[133.8,34.02],[134.25,34.08],[134.58,34.08]], fact:"四国最大の川で、「四国三郎」という愛称があります。" },
+    { id:"shimanto-rv", name:"四万十川", type:"rv", lon:132.9, lat:33.15, coords:[[133.0,33.38],[132.8,33.2],[132.95,32.95]], fact:"高知県を流れる「日本最後の清流」。沈下橋が有名です。" },
+    { id:"sanuki-pl", name:"讃岐平野", type:"pl", lon:133.95, lat:34.28, fact:"雨が少ないため「ため池」が日本一多くつくられました。" },
+    { id:"kochi-pl", name:"高知平野", type:"pl", lon:133.6, lat:33.57, fact:"温暖な気候を生かして、なすなどの促成栽培がさかんです。" }
+  ],
+  kyushu: [
+    { id:"kyushu-mt", name:"九州山地", type:"mt", lon:131.05, lat:32.45, coords:[[131.2,32.75],[131.05,32.45],[130.9,32.1]], fact:"九州の中央から南へのびる「九州の屋根」です。" },
+    { id:"aso-mt", name:"阿蘇山", type:"mt", lon:131.1, lat:32.88, fact:"熊本県にある活火山で、世界有数の大きなカルデラがあります。" },
+    { id:"sakurajima", name:"桜島", type:"mt", lon:130.66, lat:31.58, fact:"鹿児島湾に浮かぶ活火山。今も噴火を繰り返しています。" },
+    { id:"chikugo-rv", name:"筑後川", type:"rv", lon:130.55, lat:33.32, coords:[[131.05,33.25],[130.7,33.35],[130.35,33.18]], fact:"九州で一番大きな川で、「筑紫次郎」とよばれます。" },
+    { id:"chikushi-pl", name:"筑紫平野", type:"pl", lon:130.42, lat:33.28, fact:"九州で一番広い平野で、お米づくりがさかんです。" },
+    { id:"miyazaki-pl", name:"宮崎平野", type:"pl", lon:131.45, lat:32.02, fact:"温暖で晴れの日が多く、ピーマンなどの促成栽培がさかんです。" },
+    { id:"shirasu", name:"シラス台地", type:"pl", lon:130.75, lat:31.45, fact:"火山灰が積もった水はけのよい台地で、さつまいも栽培がさかんです。" }
+  ]
+};
+
+/* 47都道府県・全134枚シールデータ [id, pref, name, emoji, kind, rare, trivia] */
+const STICKERS_RAW = [
+  ["hk1","hokkaido","牛乳","🥛","food",0,"北海道は牛乳（生乳）の生産量が日本一！全国の半分以上を作っています。"],
+  ["hk2","hokkaido","石狩平野","🌾","nature",0,"石狩川の下流に広がる平野で、お米や野菜作りがさかんです。"],
+  ["hk3","hokkaido","流氷","🧊","nature",1,"冬にオホーツク海から流れ着く氷。クリオネが暮らしています。"],
+  ["ao1","aomori","りんご","🍎","food",1,"青森県はりんごの生産量が日本一（全国の約6割）です！"],
+  ["ao2","aomori","白神山地","🌲","nature",0,"世界自然遺産に登録された、世界最大級のブナの原生林です。"],
+  ["ao3","aomori","ねぶた祭り","🏮","place",0,"大きな人形の灯籠を引いて練り歩く青森の夏祭りです。"],
+  ["iw1","iwate","わんこそば","🍲","food",0,"一口サイズのそばを次々とお椀に入れてもらう盛岡の名物です。"],
+  ["iw2","iwate","中尊寺金色堂","⛩️","place",1,"平泉にある金箔がはられたお堂で、世界遺産です。"],
+  ["iw3","iwate","リアス海岸","🌊","nature",0,"三陸海岸はギザギザに入り組んでおり、かきやホタテの養殖がさかんです。"],
+  ["mg1","miyagi","牛タン","🍖","food",0,"仙台名物の厚切り牛タン焼き。戦後に仙台で広まりました。"],
+  ["mg2","miyagi","松島","🏝️","place",1,"大小260もの島が浮かぶ日本三景のひとつです。"],
+  ["mg3","miyagi","ずんだ","🍡","food",0,"枝豆をすりつぶした鮮やかな緑色のあんを使った名物です。"],
+  ["ak1","akita","きりたんぽ","🍢","food",0,"つぶしたご飯を棒に巻いて焼き、比内地鶏のだしで煮る郷土料理です。"],
+  ["ak2","akita","なまはげ","👹","place",1,"大晦日に鬼の姿で家々を訪れる男鹿半島の伝統行事です。"],
+  ["ak3","akita","田沢湖","💧","nature",0,"深さ423mで日本一深い湖。冬でも凍りません。"],
+  ["yg1","yamagata","さくらんぼ","🍒","food",1,"山形県はさくらんぼ生産量が日本一（全国の約7割）です！"],
+  ["yg2","yamagata","蔵王の樹氷","❄️","nature",0,"強い季節風が雪と氷を木に吹きつけてできるスノーモンスターです。"],
+  ["yg3","yamagata","最上川","⛵","nature",0,"山形県を流れる大河で、松尾芭蕉の俳句で有名です。"],
+  ["fk1","fukushima","もも","🍑","food",0,"福島盆地の温暖な夏で育つ、甘くておいしいももが名産です。"],
+  ["fk2","fukushima","鶴ヶ城","🏯","place",1,"会津若松市にある、日本で唯一の赤瓦の天守をもつお城です。"],
+  ["fk3","fukushima","喜多方ラーメン","🍜","food",0,"平打ちの縮れ麺とあっさり醤油スープが特徴のご当地ラーメンです。"],
+  ["ib1","ibaraki","納豆","🫘","food",0,"水戸市は納豆で有名！茨城県はメロンの生産量も日本一です。"],
+  ["ib2","ibaraki","筑波山","⛰️","nature",0,"「西の富士、東の筑波」とよばれる関東の名山です。"],
+  ["ib3","ibaraki","偕楽園","🌸","place",1,"水戸市にある日本三名園のひとつで、梅の名所です。"],
+  ["tc1","tochigi","いちご","🍓","food",1,"栃木県はいちごの生産量が長年日本一の「いちご王国」です！"],
+  ["tc2","tochigi","日光東照宮","⛩️","place",0,"徳川家康をまつる世界遺産。三猿の彫刻が有名です。"],
+  ["tc3","tochigi","宇都宮餃子","🥟","food",0,"宇都宮市は餃子の専門店がたくさんある餃子の街です。"],
+  ["gn1","gunma","草津温泉","♨️","place",1,"日本を代表する温泉地。「湯畑」と「湯もみ」が有名です。"],
+  ["gn2","gunma","こんにゃく","🍢","food",0,"群馬県はこんにゃくいもの生産量が全国の9割以上を占めます。"],
+  ["gn3","gunma","高崎だるま","🎎","place",0,"高崎市は縁起だるまの発祥の地として知られます。"],
+  ["st1","saitama","草加せんべい","🍘","food",0,"炭火で一枚ずつ焼く香ばしい堅焼きせんべいが名物です。"],
+  ["st2","saitama","川越の町並み","🏘️","place",0,"「小江戸」とよばれ、蔵造りの町並みと時の鐘が残ります。"],
+  ["st3","saitama","深谷ねぎ","🧅","food",0,"冬に甘みが増す、太くてやわらかい埼玉の名産ねぎです。"],
+  ["cb1","chiba","落花生","🥜","food",1,"千葉県は落花生（ピーナッツ）の生産量が全国の約8割で日本一！"],
+  ["cb2","chiba","房総半島","🏖️","nature",0,"温暖な気候で冬でも花が咲く、千葉南部の半島です。"],
+  ["cb3","chiba","成田山新勝寺","⛩️","place",0,"初詣に多くの人が訪れる成田市のお寺です。"],
+  ["tk1","tokyo","東京スカイツリー","🗼","place",1,"高さ634m（むさし）、自立式電波塔として世界一の高さです。"],
+  ["tk2","tokyo","浅草・雷門","🏮","place",0,"大きな提灯が目印の浅草寺の入り口です。"],
+  ["tk3","tokyo","小笠原諸島","🐢","nature",0,"独自の進化をした生き物が多い、世界自然遺産の島々です。"],
+  ["kn1","kanagawa","横浜港","🚢","place",0,"1859年に開港した、日本を代表する国際貿易港です。"],
+  ["kn2","kanagawa","鎌倉大仏","🗿","place",1,"高さ約11mの青銅の大仏。鎌倉のシンボルです。"],
+  ["kn3","kanagawa","箱根温泉","♨️","place",0,"芦ノ湖から富士山を望める、古くから人気の温泉地です。"],
+  ["ng1","niigata","コシヒカリ","🌾","food",1,"雪解け水と信濃川の水が育てる、日本を代表するブランド米です。"],
+  ["ng2","niigata","佐渡のトキ","🕊️","nature",0,"国の特別天然記念物。佐渡島で保護と繁殖が進められています。"],
+  ["ng3","niigata","信濃川","🌊","nature",0,"全長367kmで日本一長い川です。"],
+  ["ty1","toyama","立山連峰","🏔️","nature",1,"3,000m級の山々が連なり、春の「雪の大谷」が有名です。"],
+  ["ty2","toyama","ます寿司","🍣","food",0,"笹の葉に酢飯とますを詰めた富山の名物駅弁です。"],
+  ["is1","ishikawa","兼六園","🌸","place",1,"金沢市にある日本三名園のひとつ。冬の雪吊りが美しいです。"],
+  ["is2","ishikawa","金箔","✨","place",0,"金沢市は日本の金箔のほとんどを生産しています。"],
+  ["is3","ishikawa","能登半島","🌊","nature",0,"日本海に突き出た半島で、白米千枚田の棚田が有名です。"],
+  ["fi1","fukui","恐竜","🦖","place",1,"勝山市は日本有数の恐竜化石の発掘地です。"],
+  ["fi2","fukui","越前がに","🦀","food",0,"冬の日本海でとれるブランドずわいがにです。"],
+  ["yn1","yamanashi","ぶどう","🍇","food",1,"甲府盆地の気候を生かし、ぶどうとももの生産量が日本一！"],
+  ["yn2","yamanashi","富士山（山梨側）","🗻","nature",0,"富士五湖からの美しい富士山が眺められます。"],
+  ["nn1","nagano","信州そば","🍜","food",0,"冷涼な気候と清らかな水がおいしいそばを育てます。"],
+  ["nn2","nagano","上高地","🏔️","nature",1,"北アルプスのふもとに広がる、河童橋が有名な景勝地です。"],
+  ["nn3","nagano","善光寺","⛩️","place",0,"約1,400年の歴史をもつ長野市の有名なお寺です。"],
+  ["gf1","gifu","白川郷","🏠","place",1,"雪を落としやすい急な屋根「合掌造り」の世界遺産です。"],
+  ["gf2","gifu","飛騨牛","🥩","food",0,"飛騨地方で育てられるきめ細かい霜降りのブランド牛です。"],
+  ["gf3","gifu","長良川の鵜飼","🛶","place",0,"鵜を使ってアユをとる1,300年以上の伝統漁法です。"],
+  ["sz1","shizuoka","お茶","🍵","food",1,"牧之原台地などに広大な茶畑が広がる、お茶生産量日本一の県！"],
+  ["sz2","shizuoka","富士山（静岡側）","🗻","nature",0,"駿河湾と三保の松原ごしの富士山が世界遺産の一部です。"],
+  ["sz3","shizuoka","浜名湖のうなぎ","🍱","food",0,"浜名湖はうなぎ養殖発祥の地として知られます。"],
+  ["ai1","aichi","名古屋城","🏯","place",1,"天守閣の屋根に輝く金のしゃちほこがシンボルです。"],
+  ["ai2","aichi","味噌カツ","🥘","food",0,"八丁味噌の甘辛いタレをかけた名古屋名物です。"],
+  ["ai3","aichi","自動車","🚗","place",0,"豊田市を中心に自動車工業が日本一さかんです。"],
+  ["me1","mie","伊勢神宮","⛩️","place",1,"20年に一度社殿を建て替える式年遷宮が続く歴史ある神社です。"],
+  ["me2","mie","真珠","🦪","nature",0,"英虞湾のリアス海岸で世界で初めて真珠養殖に成功しました。"],
+  ["me3","mie","松阪牛","🥩","food",0,"日本を代表する高級ブランド和牛のひとつです。"],
+  ["sg1","shiga","琵琶湖","💧","nature",1,"滋賀県の約6分の1を占める日本最大の湖です。"],
+  ["sg2","shiga","彦根城","🏯","place",0,"江戸時代の天守閣がそのまま残る国宝のお城です。"],
+  ["sg3","shiga","近江米","🌾","food",0,"琵琶湖の水を使って育てられる関西で人気のブランド米です。"],
+  ["ky1","kyoto","金閣寺","🏯","place",1,"足利義満が建てた、金箔が池に映える世界遺産です。"],
+  ["ky2","kyoto","清水寺","⛩️","place",0,"釘を使わず木を組んだ「清水の舞台」が有名な世界遺産です。"],
+  ["ky3","kyoto","八ツ橋","🍡","food",0,"ニッキの香りがする京都を代表する和菓子です。"],
+  ["os1","osaka","たこ焼き","🐙","food",1,"食い倒れの街・大阪発祥の大人気粉もんグルメです。"],
+  ["os2","osaka","大阪城","🏯","place",0,"豊臣秀吉が築いた大阪のシンボルです。"],
+  ["os3","osaka","道頓堀","🏃","place",0,"大きな看板が並ぶ大阪ミナミのにぎやかな繁華街です。"],
+  ["hy1","hyogo","姫路城","🏯","place",1,"白い壁が美しい「白鷺城」とよばれる世界遺産です。"],
+  ["hy2","hyogo","神戸港","🚢","place",0,"ポートタワーがシンボルの歴史ある貿易港です。"],
+  ["hy3","hyogo","有馬温泉","♨️","place",0,"金泉・銀泉の2種類が楽しめる日本三古湯のひとつです。"],
+  ["nr1","nara","奈良の鹿","🦌","nature",1,"奈良公園で大切に守られている国の天然記念物です。"],
+  ["nr2","nara","東大寺大仏","🗿","place",0,"奈良時代に作られた高さ約15mの巨大な大仏です。"],
+  ["nr3","nara","柿の葉寿司","🍣","food",0,"鯖や鮭の寿司を柿の葉で包んだ奈良の郷土料理です。"],
+  ["wk1","wakayama","みかん","🍊","food",1,"和歌山県は温州みかんの生産量が日本一！段々畑で育てます。"],
+  ["wk2","wakayama","熊野古道","🥾","place",0,"紀伊山地の深い森を歩く世界遺産の参詣道です。"],
+  ["wk3","wakayama","パンダ","🐼","place",0,"白浜町はパンダの繁殖でたくさんの赤ちゃんが生まれました。"],
+  ["tt1","tottori","鳥取砂丘","🏜️","nature",1,"風と川が運んだ砂でできた長さ約16kmの大砂丘です。"],
+  ["tt2","tottori","二十世紀梨","🍐","food",0,"みずみずしくシャリッとした食感が人気の鳥取の梨です。"],
+  ["sm1","shimane","出雲大社","⛩️","place",1,"大きなしめ縄で有名な、縁結びの神様をまつる神社です。"],
+  ["sm2","shimane","宍道湖のしじみ","🦪","food",0,"汽水湖の宍道湖でとれるおいしいヤマトシジミです。"],
+  ["ok1","okayama","白桃","🍑","food",0,"「晴れの国」の太陽を浴びて育つ甘い白桃が名産です。"],
+  ["ok2","okayama","マスカット","🍇","food",0,"マスカット・オブ・アレキサンドリアの生産量が日本一です。"],
+  ["ok3","okayama","後楽園","🌸","place",1,"岡山市にある日本三名園のひとつです。"],
+  ["hr1","hiroshima","厳島神社","⛩️","place",1,"海に浮かぶ朱色の大鳥居が美しい世界遺産・日本三景です。"],
+  ["hr2","hiroshima","かき","🦪","food",0,"波の穏やかな広島湾で養殖されるかきは生産量日本一！"],
+  ["hr3","hiroshima","もみじ饅頭","🍁","food",0,"もみじの形をした宮島の名物お菓子です。"],
+  ["ym1","yamaguchi","ふぐ","🐡","food",1,"下関市はふぐの取扱量が日本一！「ふく」ともよびます。"],
+  ["ym2","yamaguchi","秋吉台","🌿","nature",0,"石灰岩が雨に溶けてできた日本最大級のカルスト台地です。"],
+  ["ym3","yamaguchi","錦帯橋","🌉","place",0,"5つのアーチが連なる岩国市の美しい木造の橋です。"],
+  ["tk4","tokushima","阿波おどり","💃","place",1,"約400年の歴史がある徳島の熱い夏の盆踊りです。"],
+  ["tk5","tokushima","すだち","🍋","food",0,"爽やかな香りの徳島特産のかんきつ類です。"],
+  ["tk6","tokushima","鳴門の渦潮","🌀","nature",0,"潮の満ち引きの差で生まれる大迫力の渦潮です。"],
+  ["kg1","kagawa","さぬきうどん","🍜","food",1,"雨が少ない気候と小麦作りから生まれたコシのあるうどんです。"],
+  ["kg2","kagawa","金刀比羅宮","⛩️","place",0,"785段の石段が有名な「こんぴらさん」です。"],
+  ["eh1","ehime","伊予柑","🍊","food",1,"瀬戸内の温暖な気候で育つ愛媛を代表するかんきつ類です。"],
+  ["eh2","ehime","道後温泉","♨️","place",0,"約3,000年の歴史があるといわれる日本最古級の温泉です。"],
+  ["eh3","ehime","松山城","🏯","place",0,"山の上に建つ江戸時代の天守閣が残るお城です。"],
+  ["kc1","kochi","かつお","🐟","food",1,"黒潮にのって来るかつおの一本釣りと「たたき」が有名です。"],
+  ["kc2","kochi","四万十川","🌊","nature",0,"沈下橋が名物の「日本最後の清流」です。"],
+  ["kc3","kochi","よさこい祭り","🎆","place",0,"鳴子を鳴らして踊る高知の夏祭りです。"],
+  ["fq1","fukuoka","明太子","🌶️","food",0,"博多の食文化を代表する、ピリ辛でおいしい名物です。"],
+  ["fq2","fukuoka","とんこつラーメン","🍜","food",0,"白濁スープと細麺、替え玉文化が有名な博多ラーメンです。"],
+  ["fq3","fukuoka","太宰府天満宮","⛩️","place",1,"学問の神様・菅原道真をまつる神社です。"],
+  ["sa1","saga","有田焼","🏺","place",0,"日本で初めて磁器が作られた400年の歴史ある焼き物です。"],
+  ["sa2","saga","有明海の海苔","🍙","food",0,"干満の差が大きい有明海は海苔の養殖が日本一さかんです。"],
+  ["ns1","nagasaki","カステラ","🍰","food",1,"ポルトガルから伝わり長崎で発展したお菓子です。"],
+  ["ns2","nagasaki","ちゃんぽん","🍜","food",0,"太麺に野菜や魚介がたっぷり入った長崎の名物麺です。"],
+  ["ns3","nagasaki","ハウステンボス","🌷","place",0,"オランダの町並みを再現した佐世保市のテーマパークです。"],
+  ["km1","kumamoto","阿蘇山","🌋","nature",1,"世界有数の大きなカルデラを持つ熊本の活火山です。"],
+  ["km2","kumamoto","熊本城","🏯","place",0,"加藤清正が築いた美しい石垣で知られる名城です。"],
+  ["km3","kumamoto","すいか","🍉","food",0,"熊本県はすいかとトマトの生産量が日本一です！"],
+  ["oi1","oita","別府温泉","♨️","place",1,"源泉数と湧出量がダントツ日本一の温泉地です。"],
+  ["oi2","oita","関あじ・関さば","🐟","food",0,"速い潮で育ち身が引き締まった高級ブランド魚です。"],
+  ["oi3","oita","湯布院","🏞️","place",0,"由布岳のふもとにある自然ゆたかな温泉地です。"],
+  ["mz1","miyazaki","マンゴー","🥭","food",1,"樹の上で完熟させる「太陽のタマゴ」が有名です。"],
+  ["mz2","miyazaki","チキン南蛮","🍗","food",0,"甘酢とタルタルソースが人気の延岡市発祥グルメです。"],
+  ["mz3","miyazaki","高千穂峡","🏞️","nature",0,"溶岩を川が削ってできた絶景の峡谷です。"],
+  ["ks1","kagoshima","桜島","🌋","nature",1,"鹿児島湾に浮かぶ活火山で、今も噴煙を上げています。"],
+  ["ks2","kagoshima","さつまいも","🍠","food",0,"水はけのよいシラス台地に向き、生産量は日本一です。"],
+  ["ks3","kagoshima","黒豚","🐖","food",0,"「かごしま黒豚」は甘みのあるお肉が人気です。"],
+  ["on1","okinawa","首里城","🏯","place",1,"琉球王国の王の城で、赤い瓦が特徴の世界遺産です。"],
+  ["on2","okinawa","サンゴ礁の海","🪸","nature",0,"温かい海にはサンゴ礁と色とりどりの魚が暮らしています。"],
+  ["on3","okinawa","ゴーヤー","🥒","food",0,"暑い夏を乗り切る栄養たっぷりな沖縄の野菜です。"]
+];
+const STICKERS = STICKERS_RAW.map(s => ({ id:s[0], pref:s[1], name:s[2], emoji:s[3], kind:s[4], rare:s[5]===1, trivia:s[6] }));
+const STICKER_BY_ID = Object.fromEntries(STICKERS.map(s => [s.id, s]));
+
+/* 雨温図データ（12都市） */
+const CLIMATE_DATA = {
+  sapporo:   { name:"札幌", temp:[-3.6,-3.1,0.8,6.7,12.4,16.2,20.0,21.3,17.7,11.8,5.0,-1.5], precip:[110,95,79,57,53,46,81,124,143,110,104,112] },
+  sendai:    { name:"仙台", temp:[1.5,2.2,5.3,10.6,15.6,19.0,22.5,24.2,20.7,15.2,9.3,4.2], precip:[40,35,75,97,110,145,180,175,190,122,66,42] },
+  niigata:   { name:"新潟", temp:[2.8,3.2,6.5,12.2,17.3,21.4,25.3,26.6,22.5,16.4,10.5,5.4], precip:[186,123,113,95,97,127,196,171,177,155,215,258] },
+  kanazawa:  { name:"金沢", temp:[3.8,4.2,7.4,12.9,18.0,21.6,25.9,27.3,23.4,17.7,11.9,6.5], precip:[269,172,159,141,146,193,244,213,221,177,265,282] },
+  nagano:    { name:"長野", temp:[-0.6,0.3,4.3,10.6,16.2,20.0,23.8,25.0,20.3,13.9,7.5,2.0], precip:[69,59,62,54,68,100,134,109,114,82,49,53] },
+  tokyo:     { name:"東京", temp:[5.4,6.1,9.4,14.3,18.7,21.7,25.6,26.9,23.4,18.2,12.6,7.8], precip:[52,56,118,125,132,168,154,168,210,198,93,51] },
+  takamatsu: { name:"高松", temp:[5.3,5.9,9.2,14.6,19.6,23.2,27.4,28.5,24.7,18.9,13.0,7.7], precip:[40,48,76,87,106,147,134,95,141,106,58,38] },
+  kochi:     { name:"高知", temp:[6.3,7.4,10.7,15.4,19.7,22.8,26.6,27.6,24.8,19.7,14.0,8.5], precip:[59,88,155,204,253,309,284,284,377,188,119,58] },
+  kagoshima: { name:"鹿児島", temp:[8.7,9.9,12.8,17.1,21.1,24.3,28.2,28.8,26.1,21.3,16.0,10.8], precip:[79,112,172,201,213,475,319,231,229,104,92,71] },
+  naha:      { name:"那覇", temp:[17.3,17.5,19.0,21.4,24.0,26.9,28.9,28.7,27.6,25.2,22.5,19.3], precip:[101,115,142,160,207,247,142,212,261,153,110,102] }
+};
+
+/* クイズセット（全12セット・120問：シルエット・県庁所在地ピン・リアル地形ピン・雨温図・農産物理由） */
+const QUIZ_SETS = [
+  { id:"q_sil1", no:1, genre:"pref", title:"本物の形シルエットクイズ①（東日本）", questions: [
+    { q:"この本物のシルエットと赤いピン（県庁所在地）は、どの都道府県でしょう？", choices:["青森県","岩手県","北海道","秋田県"], answer:2, region:"hokkaido", visual:{type:"silhouette",pref:"hokkaido"}, explanation:"北海道です。県庁所在地（道庁）は札幌市です。" },
+    { q:"この本物のシルエットは、どの県でしょう？", choices:["青森県","岩手県","山形県","宮城県"], answer:0, region:"tohoku", visual:{type:"silhouette",pref:"aomori"}, explanation:"青森県です。津軽半島と下北半島の2つの半島が目印です。" },
+    { q:"この本物のシルエットは、どの県でしょう？", choices:["茨城県","千葉県","神奈川県","静岡県"], answer:1, region:"kanto", visual:{type:"silhouette",pref:"chiba"}, explanation:"千葉県です。南にのびる房総半島が特徴です。" },
+    { q:"この本物のシルエットは、どの県でしょう？", choices:["福島県","新潟県","秋田県","長野県"], answer:1, region:"chubu", visual:{type:"silhouette",pref:"niigata"}, explanation:"新潟県です。日本海ぞいに細長く、佐渡島があります。" },
+    { q:"この本物のシルエットは、どの県でしょう？", choices:["愛知県","神奈川県","静岡県","山梨県"], answer:2, region:"chubu", visual:{type:"silhouette",pref:"shizuoka"}, explanation:"静岡県です。東に伊豆半島が突き出ています。" },
+    { q:"この本物のシルエットは、どの県でしょう？", choices:["石川県","富山県","福井県","山形県"], answer:0, region:"chubu", visual:{type:"silhouette",pref:"ishikawa"}, explanation:"石川県です。北に能登半島が大きく突き出ています。" },
+    { q:"この本物のシルエットは、どの県でしょう？", choices:["栃木県","群馬県","埼玉県","長野県"], answer:1, region:"kanto", visual:{type:"silhouette",pref:"gunma"}, explanation:"群馬県です。鶴が羽を広げたような形をしています。" },
+    { q:"この本物のシルエットは、どの県でしょう？", choices:["宮城県","岩手県","秋田県","福島県"], answer:1, region:"tohoku", visual:{type:"silhouette",pref:"iwate"}, explanation:"岩手県です。本州で一番面積が広い県です。" },
+    { q:"この本物のシルエットは、どの県でしょう？", choices:["山梨県","長野県","岐阜県","群馬県"], answer:1, region:"chubu", visual:{type:"silhouette",pref:"nagano"}, explanation:"長野県です。南北に長く、8つの県と隣り合っています。" },
+    { q:"この本物のシルエットは、どの都県でしょう？", choices:["埼玉県","神奈川県","東京都","山梨県"], answer:2, region:"kanto", visual:{type:"silhouette",pref:"tokyo"}, explanation:"東京都です。都庁のある新宿区は赤いピンの位置にあります。" }
+  ]},
+  { id:"q_sil2", no:2, genre:"pref", title:"本物の形シルエットクイズ②（西日本）", questions: [
+    { q:"この本物のシルエットは、どの県でしょう？", choices:["福井県","岐阜県","京都府","滋賀県"], answer:3, region:"kinki", visual:{type:"silhouette",pref:"shiga"}, explanation:"滋賀県です。真ん中に大きな琵琶湖があります。" },
+    { q:"この本物のシルエットは、どの県でしょう？", choices:["長崎県","佐賀県","熊本県","大分県"], answer:0, region:"kyushu", visual:{type:"silhouette",pref:"nagasaki"}, explanation:"長崎県です。島の数と海岸線の長さが日本一クラスです。" },
+    { q:"この本物のシルエットは、どの県でしょう？", choices:["愛媛県","徳島県","高知県","香川県"], answer:2, region:"shikoku", visual:{type:"silhouette",pref:"kochi"}, explanation:"高知県です。太平洋に向かって扇のように広がっています。" },
+    { q:"この本物のシルエットは、どの県でしょう？", choices:["宮崎県","熊本県","鹿児島県","大分県"], answer:2, region:"kyushu", visual:{type:"silhouette",pref:"kagoshima"}, explanation:"鹿児島県です。薩摩半島と大隅半島の間に桜島があります。" },
+    { q:"この本物のシルエットは、どの府県でしょう？", choices:["大阪府","兵庫県","京都府","三重県"], answer:1, region:"kinki", visual:{type:"silhouette",pref:"hyogo"}, explanation:"兵庫県です。北は日本海、南は瀬戸内海に面し淡路島があります。" },
+    { q:"この本物のシルエットは、どの県でしょう？", choices:["広島県","岡山県","山口県","島根県"], answer:2, region:"chugoku", visual:{type:"silhouette",pref:"yamaguchi"}, explanation:"山口県です。本州の一番西にあります。" },
+    { q:"この本物のシルエットは、どの県でしょう？", choices:["鳥取県","島根県","岡山県","広島県"], answer:1, region:"chugoku", visual:{type:"silhouette",pref:"shimane"}, explanation:"島根県です。日本海ぞいに斜めに細長くのびています。" },
+    { q:"この本物のシルエットは、どの県でしょう？", choices:["香川県","徳島県","愛媛県","和歌山県"], answer:0, region:"shikoku", visual:{type:"silhouette",pref:"kagawa"}, explanation:"香川県です。日本で一番面積が小さい県です。" },
+    { q:"この本物のシルエットは、どの県でしょう？", choices:["奈良県","三重県","和歌山県","大阪府"], answer:2, region:"kinki", visual:{type:"silhouette",pref:"wakayama"}, explanation:"和歌山県です。紀伊半島の南西を占めています。" },
+    { q:"この本物のシルエットは、どの県でしょう？", choices:["鹿児島県","長崎県","宮崎県","沖縄県"], answer:3, region:"kyushu", visual:{type:"silhouette",pref:"okinawa"}, explanation:"沖縄県です。那覇市は沖縄本島の南部にあります。" }
+  ]},
+  { id:"q_cap1", no:3, genre:"pref", title:"県庁所在地クイズ①（東日本）", questions: [
+    { q:"北海道の道庁所在地はどこでしょう？", choices:["函館市","札幌市","旭川市","釧路市"], answer:1, region:"hokkaido", visual:{type:"silhouette",pref:"hokkaido"}, explanation:"札幌市です。石狩平野の西部に位置します。" },
+    { q:"岩手県の県庁所在地はどこでしょう？", choices:["盛岡市","花巻市","宮古市","青森市"], answer:0, region:"tohoku", visual:{type:"silhouette",pref:"iwate"}, explanation:"盛岡市です。わんこそばや冷麺で有名です。" },
+    { q:"宮城県の県庁所在地はどこでしょう？", choices:["仙台市","石巻市","福島市","秋田市"], answer:0, region:"tohoku", visual:{type:"silhouette",pref:"miyagi"}, explanation:"仙台市です。東北地方で一番大きな都市です。" },
+    { q:"茨城県の県庁所在地はどこでしょう？", choices:["つくば市","日立市","宇都宮市","水戸市"], answer:3, region:"kanto", visual:{type:"silhouette",pref:"ibaraki"}, explanation:"水戸市です。納豆と偕楽園で有名です。" },
+    { q:"栃木県の県庁所在地はどこでしょう？", choices:["前橋市","宇都宮市","水戸市","日光市"], answer:1, region:"kanto", visual:{type:"silhouette",pref:"tochigi"}, explanation:"宇都宮市です。餃子の街として知られます。" },
+    { q:"群馬県の県庁所在地はどこでしょう？", choices:["高崎市","太田市","前橋市","草津町"], answer:2, region:"kanto", visual:{type:"silhouette",pref:"gunma"}, explanation:"前橋市です。高崎市と間違えやすいので気をつけよう。" },
+    { q:"神奈川県の県庁所在地はどこでしょう？", choices:["川崎市","鎌倉市","横須賀市","横浜市"], answer:3, region:"kanto", visual:{type:"silhouette",pref:"kanagawa"}, explanation:"横浜市です。日本で一番人口が多い市です。" },
+    { q:"石川県の県庁所在地はどこでしょう？", choices:["富山市","福井市","金沢市","小松市"], answer:2, region:"chubu", visual:{type:"silhouette",pref:"ishikawa"}, explanation:"金沢市です。兼六園や金箔が有名です。" },
+    { q:"山梨県の県庁所在地はどこでしょう？", choices:["山梨市","甲府市","富士吉田市","松本市"], answer:1, region:"chubu", visual:{type:"silhouette",pref:"yamanashi"}, explanation:"甲府市です。甲府盆地の中心にあります。" },
+    { q:"愛知県の県庁所在地はどこでしょう？", choices:["豊田市","岡崎市","名古屋市","浜松市"], answer:2, region:"chubu", visual:{type:"silhouette",pref:"aichi"}, explanation:"名古屋市です。中京工業地帯の中心都市です。" }
+  ]},
+  { id:"q_cap2", no:4, genre:"pref", title:"県庁所在地クイズ②（西日本）", questions: [
+    { q:"三重県の県庁所在地はどこでしょう？", choices:["伊勢市","四日市市","津市","松阪市"], answer:2, region:"kinki", visual:{type:"silhouette",pref:"mie"}, explanation:"津市です。日本で一番短い1文字の市名です。" },
+    { q:"滋賀県の県庁所在地はどこでしょう？", choices:["大津市","彦根市","草津市","長浜市"], answer:0, region:"kinki", visual:{type:"silhouette",pref:"shiga"}, explanation:"大津市です。琵琶湖の南西岸にあります。" },
+    { q:"兵庫県の県庁所在地はどこでしょう？", choices:["姫路市","神戸市","西宮市","明石市"], answer:1, region:"kinki", visual:{type:"silhouette",pref:"hyogo"}, explanation:"神戸市です。六甲山の南、瀬戸内海に面しています。" },
+    { q:"島根県の県庁所在地はどこでしょう？", choices:["出雲市","松江市","鳥取市","浜田市"], answer:1, region:"chugoku", visual:{type:"silhouette",pref:"shimane"}, explanation:"松江市です。宍道湖のほとりにあります。" },
+    { q:"香川県の県庁所在地はどこでしょう？", choices:["丸亀市","徳島市","高松市","松山市"], answer:2, region:"shikoku", visual:{type:"silhouette",pref:"kagawa"}, explanation:"高松市です。瀬戸大橋の四国側の玄関口です。" },
+    { q:"愛媛県の県庁所在地はどこでしょう？", choices:["松山市","今治市","高知市","宇和島市"], answer:0, region:"shikoku", visual:{type:"silhouette",pref:"ehime"}, explanation:"松山市です。道後温泉と松山城があります。" },
+    { q:"福岡県の県庁所在地はどこでしょう？", choices:["北九州市","久留米市","福岡市","太宰府市"], answer:2, region:"kyushu", visual:{type:"silhouette",pref:"fukuoka"}, explanation:"福岡市です。九州で一番人口が多い都市です。" },
+    { q:"沖縄県の県庁所在地はどこでしょう？", choices:["沖縄市","名護市","那覇市","石垣市"], answer:2, region:"kyushu", visual:{type:"silhouette",pref:"okinawa"}, explanation:"那覇市です。首里城は那覇市にあります。" },
+    { q:"日本の首都・東京都の都庁があるのはどこでしょう？", choices:["千代田区","渋谷区","港区","新宿区"], answer:3, region:"kanto", visual:{type:"silhouette",pref:"tokyo"}, explanation:"新宿区です。高層ビル街の中に東京都庁があります。" },
+    { q:"県名と県庁所在地名が同じ組み合わせはどれでしょう？", choices:["宮城県と宮城市","香川県と香川市","鹿児島県と鹿児島市","滋賀県と滋賀市"], answer:2, region:"kyushu", visual:{type:"silhouette",pref:"kagoshima"}, explanation:"鹿児島県と鹿児島市です。" }
+  ]},
+  { id:"q_ter1", no:5, genre:"terrain", title:"リアル白地図・地形ピン当て①（東日本）", questions: [
+    { q:"地図のピンの平野の名前はどれでしょう？", choices:["石狩平野","十勝平野","根釧台地","関東平野"], answer:1, region:"hokkaido", visual:{type:"terrainPin",region:"hokkaido",terrain:"tokachi-pl"}, explanation:"十勝平野です。じゃがいもや小麦の大規模な畑作がさかんです。" },
+    { q:"地図のピンの山脈の名前はどれでしょう？", choices:["北上山地","奥羽山脈","飛騨山脈","日高山脈"], answer:1, region:"tohoku", visual:{type:"terrainPin",region:"tohoku",terrain:"ou-mt"}, explanation:"奥羽山脈です。東北の真ん中を南北に走る日本一長い山脈です。" },
+    { q:"地図のピンの川の名前はどれでしょう？", choices:["北上川","最上川","阿武隈川","信濃川"], answer:0, region:"tohoku", visual:{type:"terrainPin",region:"tohoku",terrain:"kitakami-rv"}, explanation:"北上川です。岩手県から宮城県へ流れる東北最大の川です。" },
+    { q:"地図のピンの湖の名前はどれでしょう？", choices:["十和田湖","田沢湖","猪苗代湖","摩周湖"], answer:1, region:"tohoku", visual:{type:"terrainPin",region:"tohoku",terrain:"tazawa-lk"}, explanation:"秋田県の田沢湖で、深さ423mの日本一深い湖です。" },
+    { q:"地図のピンの川の名前はどれでしょう？", choices:["多摩川","荒川","利根川","鬼怒川"], answer:2, region:"kanto", visual:{type:"terrainPin",region:"kanto",terrain:"tone-rv"}, explanation:"利根川です。流域面積が日本一で「坂東太郎」とよばれます。" },
+    { q:"地図のピンの湖の名前はどれでしょう？", choices:["琵琶湖","浜名湖","霞ヶ浦","諏訪湖"], answer:2, region:"kanto", visual:{type:"terrainPin",region:"kanto",terrain:"kasumigaura"}, explanation:"茨城県の霞ヶ浦で、日本で2番目に大きい湖です。" },
+    { q:"地図のピンの川の名前はどれでしょう？", choices:["信濃川","木曽川","天竜川","石狩川"], answer:0, region:"chubu", visual:{type:"terrainPin",region:"chubu",terrain:"shinano-rv"}, explanation:"信濃川です。長さ367kmで日本一長い川です。" },
+    { q:"地図のピンの山脈（北アルプス）はどれでしょう？", choices:["飛騨山脈","木曽山脈","赤石山脈","関東山地"], answer:0, region:"chubu", visual:{type:"terrainPin",region:"chubu",terrain:"hida-mt"}, explanation:"飛騨山脈（北アルプス）です。3,000m級の山が集まります。" },
+    { q:"地図のピンの盆地の名前はどれでしょう？", choices:["松本盆地","甲府盆地","京都盆地","会津盆地"], answer:1, region:"chubu", visual:{type:"terrainPin",region:"chubu",terrain:"kofu-bs"}, explanation:"甲府盆地です。ぶどうとももの生産量が日本一です。" },
+    { q:"地図のピンの山の名前はどれでしょう？", choices:["北岳","富士山","御嶽山","浅間山"], answer:1, region:"chubu", visual:{type:"terrainPin",region:"chubu",terrain:"fuji-mt"}, explanation:"富士山（標高3,776m）です。山梨県と静岡県の境にあります。" }
+  ]},
+  { id:"q_ter2", no:6, genre:"terrain", title:"リアル白地図・地形ピン当て②（西日本）", questions: [
+    { q:"地図のピンの湖の名前はどれでしょう？", choices:["諏訪湖","宍道湖","琵琶湖","霞ヶ浦"], answer:2, region:"kinki", visual:{type:"terrainPin",region:"kinki",terrain:"biwa-lk"}, explanation:"滋賀県の琵琶湖です。日本一大きな湖です。" },
+    { q:"地図のピンの川の名前はどれでしょう？", choices:["淀川","紀ノ川","木曽川","太田川"], answer:0, region:"kinki", visual:{type:"terrainPin",region:"kinki",terrain:"yodo-rv"}, explanation:"淀川です。琵琶湖から大阪湾へと流れます。" },
+    { q:"地図のピンの山地の名前はどれでしょう？", choices:["中国山地","四国山地","紀伊山地","九州山地"], answer:2, region:"kinki", visual:{type:"terrainPin",region:"kinki",terrain:"kii-mt"}, explanation:"紀伊山地です。雨が多く林業や熊野古道が有名です。" },
+    { q:"地図のピンの山地の名前はどれでしょう？", choices:["中国山地","四国山地","奥羽山脈","飛騨山脈"], answer:0, region:"chugoku", visual:{type:"terrainPin",region:"chugoku",terrain:"chugoku-mt"}, explanation:"中国山地です。日本海側の山陰と瀬戸内海側の山陽を分けます。" },
+    { q:"地図のピンの湖の名前はどれでしょう？", choices:["琵琶湖","宍道湖","池田湖","サロマ湖"], answer:1, region:"chugoku", visual:{type:"terrainPin",region:"chugoku",terrain:"shinji-lk"}, explanation:"島根県の宍道湖です。しじみの漁が有名です。" },
+    { q:"地図のピンの川の名前はどれでしょう？", choices:["吉野川","四万十川","筑後川","太田川"], answer:1, region:"shikoku", visual:{type:"terrainPin",region:"shikoku",terrain:"shimanto-rv"}, explanation:"高知県の四万十川で、「日本最後の清流」とよばれます。" },
+    { q:"地図のピンの平野の名前はどれでしょう？", choices:["讃岐平野","高知平野","岡山平野","大阪平野"], answer:0, region:"shikoku", visual:{type:"terrainPin",region:"shikoku",terrain:"sanuki-pl"}, explanation:"香川県の讃岐平野です。雨が少ないため「ため池」が日本一多いです。" },
+    { q:"地図のピンの火山の名前はどれでしょう？", choices:["桜島","阿蘇山","雲仙岳","富士山"], answer:1, region:"kyushu", visual:{type:"terrainPin",region:"kyushu",terrain:"aso-mt"}, explanation:"熊本県の阿蘇山です。世界有数の大きなカルデラがあります。" },
+    { q:"地図のピンの川の名前はどれでしょう？", choices:["筑後川","球磨川","吉野川","最上川"], answer:0, region:"kyushu", visual:{type:"terrainPin",region:"kyushu",terrain:"chikugo-rv"}, explanation:"筑後川です。九州最大の川で「筑紫次郎」とよばれます。" },
+    { q:"地図のピンの火山の名前はどれでしょう？", choices:["阿蘇山","霧島山","桜島","大山"], answer:2, region:"kyushu", visual:{type:"terrainPin",region:"kyushu",terrain:"sakurajima"}, explanation:"鹿児島湾に浮かぶ活火山・桜島です。" }
+  ]},
+  { id:"q_cli1", no:7, genre:"climate", title:"雨温図クイズ①（グラフを読もう）", questions: [
+    { q:"この雨温図の都市はどこでしょう？冬は氷点下まで下がります。", choices:["那覇","大阪","札幌","東京"], answer:2, region:"hokkaido", visual:{type:"climate",city:"sapporo"}, explanation:"札幌です。冬の平均気温が氷点下になり、はっきりした梅雨がありません。" },
+    { q:"この雨温図の都市はどこでしょう？一年中15℃以上あります。", choices:["鹿児島","那覇","福岡","高知"], answer:1, region:"kyushu", visual:{type:"climate",city:"naha"}, explanation:"沖縄の那覇です。亜熱帯の気候で一年中暖かいです。" },
+    { q:"新潟の雨温図です。日本海側の気候の特徴はどれでしょう？", choices:["冬に降水量（雪）が多い","夏だけ雨が多い","一年中雨が少ない","冬は晴天が続く"], answer:0, region:"chubu", visual:{type:"climate",city:"niigata"}, explanation:"冬の北西の季節風が日本海で水蒸気を含み、大雪を降らせます。" },
+    { q:"高松の雨温図です。瀬戸内の気候の特徴はどれでしょう？", choices:["冬に大雪が降る","一年を通して降水量が少ない","一年中台風が来る","冬は氷点下になる"], answer:1, region:"shikoku", visual:{type:"climate",city:"takamatsu"}, explanation:"中国山地と四国山地に囲まれているため、一年を通して雨が少ないです。" },
+    { q:"高知の雨温図です。特に雨が多いのはどの季節でしょう？", choices:["冬","夏から秋","春だけ","一年中少ない"], answer:1, region:"shikoku", visual:{type:"climate",city:"kochi"}, explanation:"太平洋側は夏の南東の季節風や台風の影響で夏〜秋に雨が非常に多いです。" },
+    { q:"鹿児島の雨温図です。6月の降水量がとびぬけて多い理由はどれでしょう？", choices:["雪どけ","台風","梅雨","やませ"], answer:2, region:"kyushu", visual:{type:"climate",city:"kagoshima"}, explanation:"九州南部は梅雨前線の影響を強く受けるため、6月の雨がとても多いです。" },
+    { q:"長野の雨温図です。内陸（中央高地）の気候の特徴はどれでしょう？", choices:["夏と冬の気温差が大きく雨が少ない","一年中20℃以上","冬に大雪で雨が非常に多い","冬も暖かい"], answer:0, region:"chubu", visual:{type:"climate",city:"nagano"}, explanation:"標高が高く海から離れているため、気温差が大きく雨が少ないです。" },
+    { q:"金沢の雨温図です。冬の棒グラフが高いことからどちら側の気候でしょう？", choices:["太平洋側","日本海側","瀬戸内","南西諸島"], answer:1, region:"chubu", visual:{type:"climate",city:"kanazawa"}, explanation:"冬（11〜1月）の降水量が多いのは日本海側の気候のサインです。" },
+    { q:"仙台の雨温図です。初夏に東北の太平洋側に冷害をもたらす風はどれでしょう？", choices:["やませ","からっ風","フェーン","台風"], answer:0, region:"tohoku", visual:{type:"climate",city:"sendai"}, explanation:"北東から吹く冷たく湿った風「やませ」が冷害の原因になります。" },
+    { q:"東京の雨温図です。冬の太平洋側の天気の特徴はどれでしょう？", choices:["晴れて乾燥した日が多い","毎日大雪が降る","梅雨前線が停滞する","霧ばかり出る"], answer:0, region:"kanto", visual:{type:"climate",city:"tokyo"}, explanation:"山地で雪を降らせた後の乾いた季節風が吹くため、晴れの日が続きます。" }
+  ]},
+  { id:"q_cli2", no:8, genre:"climate", title:"気候のしくみ（季節風と海流）", questions: [
+    { q:"日本の冬に北西から吹く季節風は、どの海の上で水蒸気を含むでしょう？", choices:["瀬戸内海","オホーツク海","日本海","太平洋"], answer:2, region:"chubu", visual:null, explanation:"日本海の上を通るときに水蒸気を含み、山地にぶつかって大雪を降らせます。" },
+    { q:"日本の南から北へ流れ、太平洋側を温める暖流はどれでしょう？", choices:["黒潮","親潮","リマン海流","千島海流"], answer:0, region:"kyushu", visual:null, explanation:"黒潮（日本海流）は温かい海水を運び、太平洋側を温暖にします。" },
+    { q:"北海道の東を南へ流れ、プランクトンが豊富な寒流はどれでしょう？", choices:["黒潮","対馬海流","親潮","メキシコ湾流"], answer:2, region:"hokkaido", visual:null, explanation:"親潮（千島海流）です。三陸沖で黒潮とぶつかり豊かな漁場を作ります。" },
+    { q:"山を越えた風が反対側で温かく乾いた強い風になる現象は？", choices:["フェーン現象","やませ","梅雨","ヒートアイランド"], answer:0, region:"chubu", visual:null, explanation:"フェーン現象です。日本海側で急に気温が上がることがあります。" },
+    { q:"冬の関東平野に吹く、冷たく乾いた北西の風を何というでしょう？", choices:["からっ風","やませ","貿易風","海風"], answer:0, region:"kanto", visual:null, explanation:"群馬県や埼玉県などで強く吹く乾いた風「からっ風」です。" },
+    { q:"雪国で雪の日でも歩けるようにした屋根つきの通路を何というでしょう？", choices:["雁木（がんぎ）","石垣","段々畑","輪中"], answer:0, region:"chubu", visual:null, explanation:"新潟県などの豪雪地帯で見られる暮らしの工夫です。" },
+    { q:"沖縄の伝統的な家で、台風に備える工夫はどれでしょう？", choices:["屋根を高くする","石垣で囲み低い家に赤瓦をのせる","窓を全部なくす","茅葺きの急な屋根にする"], answer:1, region:"kyushu", visual:null, explanation:"強い風から家を守るため、石垣やフクギの屋敷林で囲みます。" },
+    { q:"はっきりした「梅雨」がない地方はどこでしょう？", choices:["北海道","東北地方","近畿地方","九州地方"], answer:0, region:"hokkaido", visual:null, explanation:"梅雨前線は北海道に届く前に弱まることが多いためです。" },
+    { q:"瀬戸内地方で「ため池」がたくさん作られた理由はどれでしょう？", choices:["大雪が降るから","一年を通して雨が少なく水不足になりやすいから","火山が多いから","海が遠いから"], answer:1, region:"shikoku", visual:null, explanation:"雨が少ない瀬戸内の気候に合わせて、農業用水をためる工夫がされました。" },
+    { q:"雪国で、春に溶け出す「雪どけ水」は何に役立っているでしょう？", choices:["田んぼの水や水力発電","道路の凍結","台風の予防","塩づくり"], answer:0, region:"tohoku", visual:null, explanation:"雪は「天然のダム」とよばれ、春の田植えや発電に役立ちます。" }
+  ]},
+  { id:"q_cli3", no:9, genre:"climate", title:"気候と暮らしのつながり", questions: [
+    { q:"合掌造り（白川郷）の屋根がとても急な角度になっている理由は？", choices:["雪が屋根から滑り落ちやすくするため","風を通すため","太陽をさえぎるため","見た目を高くするため"], answer:0, region:"chubu", visual:null, explanation:"豪雪地帯で重い雪が屋根に積もりすぎないようにする工夫です。" },
+    { q:"夏に涼しい高原の気候を生かして作られる野菜を何というでしょう？", choices:["高原野菜","促成野菜","水耕野菜","熱帯野菜"], answer:0, region:"chubu", visual:null, explanation:"長野県や群馬県の高原で、夏にレタスやキャベツを育てます。" },
+    { q:"日本の気候は大きく分けていくつの気候区分に分けられるでしょう？", choices:["3つ","4つ","6つ","10こ"], answer:2, region:"kanto", visual:null, explanation:"北海道・日本海側・太平洋側・中央高地・瀬戸内・南西諸島の6つです。" },
+    { q:"雨温図で「気温」を表すグラフはどちらでしょう？", choices:["折れ線グラフ","棒グラフ","円グラフ","帯グラフ"], answer:0, region:"kanto", visual:null, explanation:"気温は赤い折れ線グラフ、降水量は青い棒グラフで表します。" },
+    { q:"沖縄が冬でも暖かい理由として正しいのはどれでしょう？", choices:["赤道に近く、温かい黒潮が流れているから","高い山が多いから","雨が少ないから","内陸だから"], answer:0, region:"kyushu", visual:null, explanation:"緯度が低く、周囲を暖流の黒潮が流れているため冬でも暖かいです。" },
+    { q:"濃尾平野の低い土地で、洪水から家を守るために作られた堤防を何という？", choices:["輪中（わじゅう）","雁木","ため池","防風林"], answer:0, region:"chubu", visual:null, explanation:"木曽三川の洪水から集落を丸く囲んで守る「輪中」が作られました。" },
+    { q:"北海道の根釧台地に格子状に植えられている木は何のためでしょう？", choices:["強い風や霧から牧草や牛を守る防風林","りんごを育てるため","雪を降らせるため","観光のため"], answer:0, region:"hokkaido", visual:null, explanation:"冷たく強い風から農地や家畜を守る防風林です。" },
+    { q:"台風が日本に近づきやすい季節はいつでしょう？", choices:["冬","春","夏から秋","一年中同じ"], answer:2, region:"kyushu", visual:null, explanation:"8〜9月ごろに南の海から近づき、九州や四国が通り道になりやすいです。" },
+    { q:"夏に南東から吹く季節風は、主にどちら側に雨を降らせるでしょう？", choices:["太平洋側","日本海側","オホーツク海側","瀬戸内だけ"], answer:0, region:"kanto", visual:null, explanation:"太平洋の湿った空気が南東から吹き込み、太平洋側に雨を降らせます。" },
+    { q:"九州北部（福岡など）の冬の天気の特徴はどれでしょう？", choices:["日本海側に近く、曇りや雨・雪の日が多い","東京より晴天が多い","一年中台風が来る","氷点下が続く"], answer:0, region:"kyushu", visual:null, explanation:"北西の季節風の影響を受けるため、冬は曇りや雨の日が多くなります。" }
+  ]},
+  { id:"q_fm1", no:10, genre:"farm", title:"野菜・果物と栽培の工夫（促成・抑制）", questions: [
+    { q:"冬にビニールハウスなどで夏野菜を早く育てる方法を何というでしょう？", choices:["抑制栽培","促成栽培","輪作","二毛作"], answer:1, region:"kyushu", visual:null, explanation:"促成栽培です。宮崎県や高知県でピーマンやきゅうり・なすを冬〜春に出荷します。" },
+    { q:"夏に涼しい高原でレタスやキャベツを育てる方法を何というでしょう？", choices:["抑制栽培","促成栽培","二期作","水耕栽培"], answer:0, region:"chubu", visual:null, explanation:"抑制栽培です。長野県川上村のレタスや群馬県嬬恋村のキャベツが有名です。" },
+    { q:"促成栽培や抑制栽培を行う一番のねらいはどれでしょう？", choices:["他の産地が少ない時期に出荷して高く売るため","水を節約するため","虫を増やすため","土を休ませるため"], answer:0, region:"kyushu", visual:null, explanation:"市場に野菜が少ない時期に出荷することで、高い値段で売ることができます。" },
+    { q:"甲府盆地の扇状地でぶどうやもも作りがさかんな理由はどれでしょう？", choices:["水はけがよく、日照時間が長いから","水がたまりやすいから","一年中雪が降るから","海が近いから"], answer:0, region:"chubu", visual:null, explanation:"扇状地は砂や石が多く水はけがよいため、果樹の根が育ちやすいのです。" },
+    { q:"和歌山県や愛媛県で、山の斜面に段々畑を作ってみかんを育てる理由は？", choices:["日当たりと水はけがよくなるから","雪をためるため","動物を防ぐため","平地が広すぎるから"], answer:0, region:"kinki", visual:null, explanation:"南向きの斜面は太陽の光をたっぷり浴びられ、水はけもよいからです。" },
+    { q:"りんごの生産量が日本一の県はどこでしょう？", choices:["青森県","長野県","山形県","岩手県"], answer:0, region:"tohoku", visual:null, explanation:"青森県です。涼しい気候と昼夜の温度差がおいしいりんごを育てます。" },
+    { q:"さくらんぼの生産量が日本一の県はどこでしょう？", choices:["福島県","山形県","山梨県","青森県"], answer:1, region:"tohoku", visual:null, explanation:"山形県が全国の約7割を生産しています。" },
+    { q:"お茶の生産量が日本一の県はどこでしょう？", choices:["静岡県","鹿児島県","京都府","三重県"], answer:0, region:"chubu", visual:null, explanation:"静岡県です。牧之原台地などの水はけのよい土地で栽培されます。" },
+    { q:"いちごの生産量が日本一の県はどこでしょう？", choices:["福岡県","栃木県","熊本県","静岡県"], answer:1, region:"kanto", visual:null, explanation:"栃木県です。冬に晴れの日が多く日照時間が長いことが向いています。" },
+    { q:"沖縄県でさとうきび栽培がさかんな理由はどれでしょう？", choices:["一年中暖かい亜熱帯の気候だから","標高が高いから","雪どけ水があるから","雨が少ないから"], answer:0, region:"kyushu", visual:null, explanation:"さとうきびは熱帯の植物で、一年中暖かい沖縄にぴったりです。" }
+  ]},
+  { id:"q_fm2", no:11, genre:"farm", title:"米づくり・酪農・畜産とその理由", questions: [
+    { q:"牛乳（生乳）の生産量が日本一で、全国の半分以上を占めるのは？", choices:["北海道","東北地方","関東地方","九州地方"], answer:0, region:"hokkaido", visual:null, explanation:"北海道です。乳牛は暑さが苦手なため、涼しく広い土地が酪農に向いています。" },
+    { q:"北海道で米づくりが大きく広がった理由はどれでしょう？", choices:["寒さに強い品種の開発と土地改良が進んだから","一年中暑いから","梅雨があるから","山ばかりだから"], answer:0, region:"hokkaido", visual:null, explanation:"品種改良と、泥炭地に良い土を入れる「客土」などの努力の成果です。" },
+    { q:"新潟県の越後平野が米づくりに向いている条件はどれでしょう？", choices:["平らな土地と豊富な雪どけ水があるから","水はけが良すぎる砂地だから","標高が2000mあるから","雨が全く降らないから"], answer:0, region:"chubu", visual:null, explanation:"稲作には平らで水が豊富な土地が必要です。信濃川と雪どけ水が支えます。" },
+    { q:"鹿児島県のシラス台地で、さつまいも栽培がさかんな理由は？", choices:["火山灰で水もちが悪く、水が少なくても育つさつまいもが向くから","水がたまりやすいから","冬に大雪が降るから","標高が低いから"], answer:0, region:"kyushu", visual:null, explanation:"シラス台地は水はけが良すぎて稲作に向かず、さつまいもや茶・畜産が発展しました。" },
+    { q:"大都市の近くで新鮮な野菜を作りすぐに出荷する農業を何という？", choices:["近郊農業","輸送園芸","焼畑農業","自給農業"], answer:0, region:"kanto", visual:null, explanation:"千葉県や埼玉県など、東京に近い地域で盛んな「近郊農業」です。" },
+    { q:"遠くの大都市へ向けて、トラックや飛行機で野菜を運ぶ農業を何という？", choices:["輸送園芸","近郊農業","二毛作","酪農"], answer:0, region:"kyushu", visual:null, explanation:"宮崎県や高知県の促成栽培は、大都市へ運ぶ「輸送園芸」の代表です。" },
+    { q:"高知県で米を早く植えて夏に収穫する「早期栽培」の理由のひとつは？", choices:["台風や秋の長雨が来る前に収穫するため","雪を避けるため","水を減らすため","冬に植えるため"], answer:0, region:"shikoku", visual:null, explanation:"台風被害を避けられ、さらに新米を早く高く売れる利点があります。" },
+    { q:"同じ田んぼで夏に米、冬に麦など1年に2種類の作物を育てることは？", choices:["二毛作","二期作","輪作","混作"], answer:0, region:"kinki", visual:null, explanation:"2種類の作物を作るのが二毛作、同じ作物を2回作るのが二期作です。" },
+    { q:"日本の畜産が抱えている大きな課題はどれでしょう？", choices:["家畜のえさ（飼料）の多くを外国からの輸入に頼っている","土地が余りすぎている","牛が暑さに強すぎる","牛乳が全く飲まれない"], answer:0, region:"hokkaido", visual:null, explanation:"とうもろこし等の飼料の多くを輸入しているため、国際価格の影響を受けやすいです。" },
+    { q:"「地産地消」が大切だといわれる理由はどれでしょう？", choices:["運ぶ距離が短く新鮮で、運送のエネルギーも減らせるから","外国産が増えるから","値段が高くなるから","遠くから運べるから"], answer:0, region:"kanto", visual:null, explanation:"地元で作ったものを地元で食べることで、新鮮さと環境保護につながります。" }
+  ]},
+  { id:"q_fm3", no:12, genre:"farm", title:"水産業＆特産物マスタークイズ", questions: [
+    { q:"黒潮と親潮がぶつかる「潮目」に魚がたくさん集まる理由は？", choices:["プランクトンが多く魚のえさが豊富だから","波が全くないから","水が浅いから","雪が降るから"], answer:0, region:"tohoku", visual:null, explanation:"三陸沖の潮目はプランクトンが豊富で、世界有数の漁場です。" },
+    { q:"かきの養殖生産量が日本一の県はどこでしょう？", choices:["広島県","三重県","岡山県","宮城県"], answer:0, region:"chugoku", visual:null, explanation:"広島湾は波が穏やかで栄養も豊かなため、かきの養殖が日本一です。" },
+    { q:"干満の差が大きく、海苔の養殖がさかんな九州の海はどこでしょう？", choices:["有明海","日本海","瀬戸内海","東京湾"], answer:0, region:"kyushu", visual:null, explanation:"有明海は干満の差が最大約6mあり、佐賀県などの海苔養殖に最適です。" },
+    { q:"真珠の養殖がさかんな英虞湾（リアス海岸）がある県はどこでしょう？", choices:["三重県","和歌山県","長崎県","愛媛県"], answer:0, region:"kinki", visual:null, explanation:"三重県志摩市は世界で初めて真珠の養殖に成功した場所です。" },
+    { q:"落花生（ピーナッツ）の生産量が日本一の県はどこでしょう？", choices:["千葉県","茨城県","静岡県","鹿児島県"], answer:0, region:"kanto", visual:null, explanation:"千葉県が全国の約8割を生産しています。" },
+    { q:"こんにゃくいもの生産量が全国の9割以上を占める県はどこでしょう？", choices:["群馬県","長野県","新潟県","栃木県"], answer:0, region:"kanto", visual:null, explanation:"群馬県の下仁田町など、水はけのよい山あいの畑で作られます。" },
+    { q:"すいかとトマトの生産量がともに日本一の県はどこでしょう？", choices:["熊本県","鳥取県","千葉県","宮崎県"], answer:0, region:"kyushu", visual:null, explanation:"熊本県は温暖な気候と豊かな水を生かし、すいか・トマトともに日本一です。" },
+    { q:"「晴れの国」とよばれ、白桃とマスカットが有名な県はどこでしょう？", choices:["岡山県","広島県","香川県","山梨県"], answer:0, region:"chugoku", visual:null, explanation:"岡山県は降水量1mm未満の日が全国最多クラスで果物作りに向いています。" },
+    { q:"かつおの一本釣りと「かつおのたたき」で有名な県はどこでしょう？", choices:["高知県","静岡県","鹿児島県","宮城県"], answer:0, region:"shikoku", visual:null, explanation:"高知県は黒潮にのって来るかつおの漁が伝統です。" },
+    { q:"「養殖」とはどのような漁業のことでしょう？", choices:["魚や貝を人が育てて大きくすること","遠くの海まで船で行くこと","網で一度にたくさんとること","川で釣ること"], answer:0, region:"chugoku", visual:null, explanation:"かき・真珠・海苔・ぶりなどを人が育てて安定して生産する漁業です。" }
+  ]}
+];
+const SET_BY_ID = Object.fromEntries(QUIZ_SETS.map(s => [s.id, s]));
+const GENRE_LABEL = { pref:"本物の形・県庁クイズ", terrain:"リアル地形クイズ", climate:"気候・雨温図クイズ", farm:"農産物・特産物クイズ" };
+const GENRE_ICON = { pref:"🧩", terrain:"⛰️", climate:"🌦️", farm:"🍎" };
+const KIND_LABEL = { food:"特産品", place:"名所・文化", nature:"自然・地形" };
+
+/* =========================================================================
+   3. セーブ状態（メモリ＋Firestoreユーザー保存＋秘密の質問共有）
+   ========================================================================= */
+const $ = id => document.getElementById(id);
+const SVGNS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs) {
+  const el = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  return el;
+}
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function starsText(n) { return "★".repeat(n) + "☆".repeat(3 - n); }
+
+let save = { sound: true, stages: {}, sets: {}, stickers: [] };
+
+async function loadUserProgressFromCloud() {
+  if (!db || !currentUser) return;
+  try {
+    const ref = doc(db, "artifacts", appId, "users", currentUser.uid, "progress", "main");
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      const d = snap.data();
+      save.sound = typeof d.sound === "boolean" ? d.sound : true;
+      save.stages = d.stages || {};
+      save.sets = d.sets || {};
+      save.stickers = Array.isArray(d.stickers) ? d.stickers.filter(id => STICKER_BY_ID[id]) : [];
+      updateSoundBtn();
+      renderHome();
+    }
+  } catch (e) { console.error("Cloud load error:", e); }
+}
+
+async function persist() {
+  if (!db || !currentUser) return;
+  try {
+    const ref = doc(db, "artifacts", appId, "users", currentUser.uid, "progress", "main");
+    await setDoc(ref, {
+      sound: save.sound,
+      stages: save.stages,
+      sets: save.sets,
+      stickers: save.stickers,
+      updatedAt: Date.now()
+    });
+  } catch (e) { console.error("Cloud save error:", e); }
+}
+
+/* =========================================================================
+   4. 秘密の質問による他端末共有（Firestore /artifacts/{appId}/public/data/shared_saves）
+   ========================================================================= */
+function showShareStatus(msg, type) {
+  const box = $("share-status");
+  box.textContent = msg;
+  box.className = "share-status-box " + type;
+  box.classList.remove("hidden");
+}
+
+function setupShareModal() {
+  const openShare = () => {
+    SOUND.click();
+    $("share-status").classList.add("hidden");
+    $("load-question-area").classList.add("hidden");
+    $("modal-share").classList.remove("hidden");
+  };
+  $("btn-open-share").addEventListener("click", openShare);
+  $("btn-home-share").addEventListener("click", openShare);
+
+  $("tab-share-save").addEventListener("click", () => {
+    $("tab-share-save").classList.add("active");
+    $("tab-share-load").classList.remove("active");
+    $("panel-share-save").classList.remove("hidden");
+    $("panel-share-load").classList.add("hidden");
+    $("share-status").classList.add("hidden");
+  });
+  $("tab-share-load").addEventListener("click", () => {
+    $("tab-share-load").classList.add("active");
+    $("tab-share-save").classList.remove("active");
+    $("panel-share-load").classList.remove("hidden");
+    $("panel-share-save").classList.add("hidden");
+    $("share-status").classList.add("hidden");
+  });
+
+  // クラウドへ共有保存
+  $("btn-do-cloud-save").addEventListener("click", async () => {
+    if (!db || !currentUser) {
+      showShareStatus("現在クラウドに接続されていません。Firebase設定を有効にすると共有できます。", "err");
+      return;
+    }
+    const kw = $("save-keyword").value.trim();
+    const q = $("save-question").value;
+    const ans = $("save-answer").value.trim();
+    if (kw.length < 2) { showShareStatus("「あいことば」は2文字以上で入力してね。", "err"); return; }
+    if (!ans) { showShareStatus("秘密の質問のこたえを入力してね。", "err"); return; }
+
+    showShareStatus("クラウドに保存しています...", "info");
+    try {
+      const docId = await keywordToDocId(kw);
+      const ansHash = await hashText(ans);
+      const ref = doc(db, "artifacts", appId, "public", "data", "shared_saves", docId);
+      const existing = await getDoc(ref);
+      // 既に同じあいことばがある場合、秘密の質問の答えが一致するか確認（他人の上書き防止）
+      if (existing.exists() && existing.data().answerHash !== ansHash) {
+        showShareStatus("その「あいことば」はすでに別のこたえで使われています。別のあいことばにするか、正しいこたえを入れてね。", "err");
+        return;
+      }
+      // 既存データがあればシールを合体して保存
+      const mergedStickers = Array.from(new Set([...(existing.exists() ? (existing.data().stickers || []) : []), ...save.stickers]));
+      const mergedStages = Object.assign({}, existing.exists() ? (existing.data().stages || {}) : {}, save.stages);
+      const mergedSets = Object.assign({}, existing.exists() ? (existing.data().sets || {}) : {}, save.sets);
+      await setDoc(ref, {
+        question: q,
+        answerHash: ansHash,
+        stickers: mergedStickers,
+        stages: mergedStages,
+        sets: mergedSets,
+        updatedAt: Date.now()
+      });
+      save.stickers = mergedStickers;
+      save.stages = mergedStages;
+      save.sets = mergedSets;
+      await persist();
+      renderHome();
+      SOUND.get();
+      showShareStatus(`保存かんりょう！シール ${mergedStickers.length} 枚をクラウドに保存したよ。べつの端末で「${kw}」と入力してね！`, "ok");
+    } catch (e) {
+      console.error(e);
+      showShareStatus("保存に失敗しました。通信状態を確認してもう一度試してね。", "err");
+    }
+  });
+
+  // 秘密の質問を調べる
+  let fetchedShareDoc = null;
+  $("btn-check-question").addEventListener("click", async () => {
+    if (!db || !currentUser) {
+      showShareStatus("現在クラウドに接続されていません。", "err");
+      return;
+    }
+    const kw = $("load-keyword").value.trim();
+    if (!kw) { showShareStatus("「あいことば」を入力してね。", "err"); return; }
+    showShareStatus("クラウドをさがしています...", "info");
+    try {
+      const docId = await keywordToDocId(kw);
+      const ref = doc(db, "artifacts", appId, "public", "data", "shared_saves", docId);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        $("load-question-area").classList.add("hidden");
+        showShareStatus("その「あいことば」のデータが見つかりませんでした。", "err");
+        return;
+      }
+      fetchedShareDoc = snap.data();
+      $("load-question-display").textContent = "🔐 秘密の質問： " + fetchedShareDoc.question;
+      $("load-answer").value = "";
+      $("load-question-area").classList.remove("hidden");
+      $("share-status").classList.add("hidden");
+      SOUND.click();
+    } catch (e) {
+      console.error(e);
+      showShareStatus("読み込みに失敗しました。", "err");
+    }
+  });
+
+  // 答えを照合してシールを引き継ぎ（合体）
+  $("btn-do-cloud-load").addEventListener("click", async () => {
+    if (!fetchedShareDoc) return;
+    const ans = $("load-answer").value.trim();
+    if (!ans) { showShareStatus("秘密の質問のこたえを入力してね。", "err"); return; }
+    const ansHash = await hashText(ans);
+    if (ansHash !== fetchedShareDoc.answerHash) {
+      SOUND.wrong();
+      showShareStatus("こたえがちがうみたい… もう一度たしかめてね！", "err");
+      return;
+    }
+    // 合体（マージ）して現在の端末に反映
+    const mergedStickers = Array.from(new Set([...save.stickers, ...(fetchedShareDoc.stickers || [])])).filter(id => STICKER_BY_ID[id]);
+    const mergedStages = Object.assign({}, save.stages, fetchedShareDoc.stages || {});
+    const mergedSets = Object.assign({}, save.sets, fetchedShareDoc.sets || {});
+    save.stickers = mergedStickers;
+    save.stages = mergedStages;
+    save.sets = mergedSets;
+    await persist();
+    renderHome();
+    SOUND.clear();
+    showShareStatus(`やったね！シール ${mergedStickers.length} 枚とクリア記録をひきついだぞ！`, "ok");
+  });
+}
+
+/* =========================================================================
+   5. 効果音（Web Audio API）
+   ========================================================================= */
+let actx = null;
+function tone(freq, delay, dur, type, vol) {
+  if (!save.sound) return;
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+    const t = actx.currentTime + (delay || 0);
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.13, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(actx.destination);
+    o.start(t); o.stop(t + dur + 0.05);
+  } catch (e) {}
+}
+const SOUND = {
+  click:   () => tone(660, 0, 0.07, "sine", 0.06),
+  correct: () => { tone(523.25, 0, 0.11); tone(783.99, 0.09, 0.18); },
+  wrong:   () => { tone(196, 0, 0.16, "sawtooth", 0.05); tone(147, 0.06, 0.22, "sawtooth", 0.05); },
+  get:     () => { tone(659.25, 0, 0.09); tone(880, 0.08, 0.11); tone(1318.5, 0.17, 0.22); },
+  clear:   () => { [523.25,659.25,783.99,1046.5].forEach((f,i) => tone(f, i*0.1, 0.2)); }
+};
+function updateSoundBtn() {
+  const b = $("btn-sound");
+  b.textContent = save.sound ? "🔊" : "🔇";
+  b.classList.toggle("sound-off", !save.sound);
+}
+
+/* =========================================================================
+   6. 画面遷移・ホーム・シール獲得
+   ========================================================================= */
+const SCREEN_IDS = { home:"screen-home", stages:"screen-stages", sets:"screen-sets", puzzle:"screen-puzzle", quiz:"screen-quiz", result:"screen-result", stickers:"screen-stickers" };
+function showScreen(name) {
+  Object.keys(SCREEN_IDS).forEach(k => $(SCREEN_IDS[k]).classList.toggle("active", k === name));
+  window.scrollTo(0, 0);
+  if (name === "home") renderHome();
+}
+
+function renderHome() {
+  const n = save.stickers.length;
+  $("sticker-count").textContent = n;
+  $("home-progress-text").textContent = `${n} / ${STICKERS.length} まい`;
+  $("home-progress-fill").style.width = `${(n / STICKERS.length * 100)}%`;
+  const quizCleared = Object.keys(save.sets).length;
+  $("home-quiz-progress").textContent = `クイズ： ${quizCleared} / ${QUIZ_SETS.length} セット クリア`;
+  $("status-puzzle").textContent = `ステージ ${Object.keys(save.stages).length} / ${STAGES.length} クリア`;
+  ["pref","terrain","climate","farm"].forEach(g => {
+    const sets = QUIZ_SETS.filter(s => s.genre === g);
+    const done = sets.filter(s => save.sets[s.id]).length;
+    $("status-" + g).textContent = `${done} / ${sets.length} セット クリア`;
+  });
+  $("status-stickers").textContent = `シール ${n} まい`;
+}
+
+function pickSticker(regions, preferRare) {
+  const owned = new Set(save.stickers);
+  let pool = STICKERS.filter(s => regions.includes(PREF_BY_ID[s.pref].region) && !owned.has(s.id));
+  if (preferRare) {
+    const rares = pool.filter(s => s.rare);
+    if (rares.length) pool = rares;
+  }
+  if (!pool.length) pool = STICKERS.filter(s => !owned.has(s.id));
+  if (!pool.length) return null;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+function grantStickers(regions, perfect) {
+  const got = [];
+  const first = pickSticker(regions, false);
+  if (first) { save.stickers.push(first.id); got.push(first); }
+  if (perfect) {
+    const rare = pickSticker(regions, true);
+    if (rare && !got.includes(rare)) { save.stickers.push(rare.id); got.push(rare); }
+  }
+  if (got.length) {
+    persist();
+    $("sticker-count").textContent = save.stickers.length;
+    SOUND.get();
+    showToast(got[0], got.length);
+  }
+  return got;
+}
+let toastTimer = null;
+function showToast(st, count) {
+  $("toast-icon").textContent = st.emoji;
+  $("toast-text").textContent = count > 1 ? `シールを ${count} まい ゲット！` : `「${st.name}」シールを ゲット！`;
+  $("sticker-toast").classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("sticker-toast").classList.add("hidden"), 2600);
+}
+
+/* =========================================================================
+   7. 本物の日本白地図 投影ヘルパー（沖縄別枠対応）
+   ========================================================================= */
+function buildMapProjections(features, W, H, includeOkinawaInset) {
+  const mainFeats = includeOkinawaInset ? features.filter(f => f.properties.prefId !== "okinawa") : features;
+  const okinawaFeat = includeOkinawaInset ? features.find(f => f.properties.prefId === "okinawa") : null;
+
+  const mainProj = d3.geoMercator().fitExtent([[22, 22], [W - 22, H - 22]], { type:"FeatureCollection", features: mainFeats });
+  const mainPath = d3.geoPath().projection(mainProj);
+
+  let okProj = null, okPath = null, okBox = { x: 14, y: 14, w: 118, h: 98 };
+  if (okinawaFeat) {
+    okProj = d3.geoMercator().fitExtent([[okBox.x + 8, okBox.y + 18], [okBox.x + okBox.w - 8, okBox.y + okBox.h - 8]], okinawaFeat);
+    okPath = d3.geoPath().projection(okProj);
+  }
+  const projectPoint = (prefId, lon, lat) => (prefId === "okinawa" && okProj) ? okProj([lon, lat]) : mainProj([lon, lat]);
+  const pathFor = (f) => (f.properties.prefId === "okinawa" && okPath) ? okPath(f) : mainPath(f);
+  const centroidFor = (f) => (f.properties.prefId === "okinawa" && okPath) ? okPath.centroid(f) : mainPath.centroid(f);
+
+  return { mainProj, mainPath, okProj, okPath, okBox, okinawaFeat, projectPoint, pathFor, centroidFor };
+}
+
+/* =========================================================================
+   8. パズル（全国8地方・地方別都道府県・正確な県庁所在地ピン・リアル地形）
+   ========================================================================= */
+const STAGES = [{ id:"stage-japan", kind:"regions", region:null, icon:"🗾", name:"日本地図・8地方パズル", sub:"本物の日本白地図に 8つの地方をはめよう" }];
+REGIONS.forEach(r => {
+  const prefs = PREFECTURES.filter(p => p.region === r.id);
+  STAGES.push({ id:`stage-${r.id}-pref`, kind:"pref", region:r.id, icon:"🧩", name:`${r.name}：都道府県パズル`, sub:prefs.map(p=>p.name).join("・") });
+  STAGES.push({ id:`stage-${r.id}-capital`, kind:"capital", region:r.id, icon:"📍", name:`${r.name}：県庁所在地ピンパズル`, sub:"正確な位置のピンに 県庁所在地をはめよう" });
+  STAGES.push({ id:`stage-${r.id}-terrain`, kind:"terrain", region:r.id, icon:"⛰️", name:`${r.name}：リアル地形パズル`, sub:"山脈・川・湖・平野・盆地を 白地図にはめよう" });
+});
+const STAGE_BY_ID = Object.fromEntries(STAGES.map(s => [s.id, s]));
+
+function renderStages() {
+  const list = $("stages-list");
+  list.innerHTML = "";
+  const groups = [{ title:"🌏 全国", stages: STAGES.filter(s => s.kind === "regions") }]
+    .concat(REGIONS.map(r => ({ title:r.name, stages: STAGES.filter(s => s.region === r.id) })));
+  groups.forEach(g => {
+    const h = document.createElement("h3");
+    h.className = "stage-group-title"; h.textContent = g.title;
+    list.appendChild(h);
+    g.stages.forEach(st => {
+      const rec = save.stages[st.id];
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.className = "stage-item" + (rec ? " cleared" : "");
+      btn.innerHTML = `<span class="stage-icon">${st.icon}</span><span class="stage-main"><span class="stage-name">${st.name}</span><span class="stage-sub">${st.sub}</span></span><span class="stage-stars">${rec ? starsText(rec.stars) : "☆☆☆"}</span>${rec ? '<span class="stage-best">クリア！</span>' : ''}`;
+      btn.addEventListener("click", () => { SOUND.click(); startPuzzle(st.id); });
+      list.appendChild(btn);
+    });
+  });
+}
+
+let pz = null, drag = null, suppressClick = false;
+function puzzleMessage(t) { $("puzzle-message").textContent = t; }
+function updatePuzzleProgress() { $("puzzle-progress").textContent = pz.left > 0 ? `あと ${pz.left} こ` : "全部 はまった！"; }
+
+async function startPuzzle(stageId) {
+  const stage = STAGE_BY_ID[stageId];
+  if (!stage) return;
+  pz = { stage, targets: new Map(), left: 0, mistakes: 0, selected: null };
+  $("puzzle-title").textContent = `${stage.icon} ${stage.name}`;
+  const inst = {
+    regions: "地方ピースを、本物の日本白地図の正しい場所にはめよう！",
+    pref: "都道府県ピースを、正しいシルエットの場所にはめよう！",
+    capital: "県庁所在地ピースを、シルエット上の赤いピン（📍）にはめよう！",
+    terrain: "山脈・川・湖・平野・盆地ピースを、白地図のピンにはめよう！"
+  };
+  $("puzzle-instruction").textContent = inst[stage.kind];
+  puzzleMessage("");
+  const mapBox = $("puzzle-map");
+  mapBox.innerHTML = '<div class="map-loading">🗺️ 本物の日本白地図を読み込み中...</div>';
+  $("puzzle-tray").innerHTML = "";
+  showScreen("puzzle");
+
+  try {
+    const allFeats = await ensureJapanMap();
+    mapBox.innerHTML = "";
+    const W = 560, H = 480;
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+    let pieces = [];
+
+    if (stage.kind === "regions") {
+      const proj = buildMapProjections(allFeats, W, H, true);
+      if (proj.okinawaFeat) {
+        svg.appendChild(svgEl("rect", { x:proj.okBox.x, y:proj.okBox.y, width:proj.okBox.w, height:proj.okBox.h, rx:10, class:"map-inset-box" }));
+        const ot = svgEl("text", { x:proj.okBox.x+8, y:proj.okBox.y+15, "font-size":10, "font-weight":800, fill:"#64748b" });
+        ot.textContent = "沖縄県（九州・沖縄）";
+        svg.appendChild(ot);
+      }
+      REGIONS.forEach(r => {
+        const g = svgEl("g", { class:"map-region-group", "data-target": r.id });
+        const rFeats = allFeats.filter(f => PREF_BY_ID[f.properties.prefId]?.region === r.id);
+        let cxSum = 0, cySum = 0, cnt = 0;
+        rFeats.forEach(f => {
+          const p = svgEl("path", { d: proj.pathFor(f) });
+          g.appendChild(p);
+          if (f.properties.prefId !== "okinawa") {
+            const c = proj.centroidFor(f);
+            if (!isNaN(c[0])) { cxSum += c[0]; cySum += c[1]; cnt++; }
+          }
+        });
+        const lb = svgEl("text", { x: cnt ? cxSum/cnt : W/2, y: cnt ? cySum/cnt : H/2, "text-anchor":"middle", class:"map-label" });
+        svg.appendChild(g);
+        svg.appendChild(lb);
+        registerTarget(r.id, [g], lb, r.short, r.short, r.color);
+        pieces.push({ key: r.id, label: r.name });
+      });
+    } else {
+      const rFeats = allFeats.filter(f => PREF_BY_ID[f.properties.prefId]?.region === stage.region);
+      const hasOkinawa = stage.region === "kyushu";
+      const proj = buildMapProjections(rFeats, W, H, hasOkinawa);
+      const regColor = REGION_BY_ID[stage.region].color;
+
+      if (proj.okinawaFeat) {
+        svg.appendChild(svgEl("rect", { x:proj.okBox.x, y:proj.okBox.y, width:proj.okBox.w, height:proj.okBox.h, rx:10, class:"map-inset-box" }));
+        const ot = svgEl("text", { x:proj.okBox.x+8, y:proj.okBox.y+15, "font-size":10, "font-weight":800, fill:"#64748b" });
+        ot.textContent = "沖縄県";
+        svg.appendChild(ot);
+      }
+
+      if (stage.kind === "pref") {
+        rFeats.forEach(f => {
+          const pref = PREF_BY_ID[f.properties.prefId];
+          const pathEl = svgEl("path", { d: proj.pathFor(f), class:"map-pref-slot", "data-target": pref.id });
+          const c = proj.centroidFor(f);
+          const lb = svgEl("text", { x:c[0], y:c[1]+4, "text-anchor":"middle", class:"map-label" });
+          svg.appendChild(pathEl); svg.appendChild(lb);
+          registerTarget(pref.id, [pathEl], lb, pref.name, pref.name, regColor);
+          pieces.push({ key: pref.id, label: pref.name });
+        });
+      } else if (stage.kind === "capital") {
+        // 白地図シルエット＋正確な県庁所在地の緯度経度ピン
+        rFeats.forEach(f => {
+          const pref = PREF_BY_ID[f.properties.prefId];
+          svg.appendChild(svgEl("path", { d: proj.pathFor(f), fill: regColor, "fill-opacity":0.22, stroke:"#475569", "stroke-width":1.3 }));
+          const c = proj.centroidFor(f);
+          const plb = svgEl("text", { x:c[0], y:c[1]-8, "text-anchor":"middle", "font-size":10, "font-weight":700, fill:"#64748b", "pointer-events":"none" });
+          plb.textContent = pref.name;
+          svg.appendChild(plb);
+        });
+        PREFECTURES.filter(p => p.region === stage.region).forEach(p => {
+          const pt = proj.projectPoint(p.id, p.lon, p.lat);
+          if (!pt || isNaN(pt[0])) return;
+          const ring = svgEl("circle", { cx:pt[0], cy:pt[1], r:8, class:"cap-pin-ring" });
+          const dot = svgEl("circle", { cx:pt[0], cy:pt[1], r:7, class:"cap-pin-dot", "data-target":p.id });
+          const hit = svgEl("circle", { cx:pt[0], cy:pt[1], r:22, class:"cap-pin-hit", "data-target":p.id });
+          const lb = svgEl("text", { x:pt[0]+10, y:pt[1]+4, class:"map-label" });
+          svg.appendChild(ring); svg.appendChild(dot); svg.appendChild(hit); svg.appendChild(lb);
+          registerTarget(p.id, [dot, hit, ring], lb, p.capital, p.capital, "#2ecc71");
+          pieces.push({ key: p.id, label: p.capital });
+        });
+      } else if (stage.kind === "terrain") {
+        // 白地図シルエット＋山脈・川・湖・平野・盆地の正確な位置プロット
+        rFeats.forEach(f => {
+          const pref = PREF_BY_ID[f.properties.prefId];
+          svg.appendChild(svgEl("path", { d: proj.pathFor(f), fill: "#ffffff", stroke:"#94a3b8", "stroke-width":1.2 }));
+          const c = proj.centroidFor(f);
+          const plb = svgEl("text", { x:c[0], y:c[1]+4, "text-anchor":"middle", "font-size":10, "font-weight":700, fill:"#94a3b8", "pointer-events":"none" });
+          plb.textContent = pref.name;
+          svg.appendChild(plb);
+        });
+        (TERRAIN[stage.region] || []).forEach(t => {
+          // 山脈や川の線を描画
+          if (t.coords) {
+            const pts = t.coords.map(c => proj.mainProj(c)).map(p => `${p[0]},${p[1]}`).join(" ");
+            svg.appendChild(svgEl("polyline", { points: pts, class: t.type === "mt" ? "terrain-line-mt" : "terrain-line-rv" }));
+          }
+          const pt = proj.mainProj([t.lon, t.lat]);
+          if (t.type === "pl" || t.type === "bs") {
+            svg.appendChild(svgEl("ellipse", { cx:pt[0], cy:pt[1], rx:24, ry:15, class: t.type === "pl" ? "terrain-area-pl" : "terrain-area-bs" }));
+          } else if (t.type === "lk") {
+            svg.appendChild(svgEl("circle", { cx:pt[0], cy:pt[1], r:10, class:"terrain-area-lk" }));
+          }
+          const ring = svgEl("circle", { cx:pt[0], cy:pt[1], r:8, class:"cap-pin-ring" });
+          const dot = svgEl("circle", { cx:pt[0], cy:pt[1], r:7.5, class:"cap-pin-dot", "data-target":t.id });
+          const hit = svgEl("circle", { cx:pt[0], cy:pt[1], r:23, class:"cap-pin-hit", "data-target":t.id });
+          const lb = svgEl("text", { x:pt[0]+11, y:pt[1]+4, class:"map-label" });
+          svg.appendChild(ring); svg.appendChild(dot); svg.appendChild(hit); svg.appendChild(lb);
+          registerTarget(t.id, [dot, hit, ring], lb, t.name, t.name, "#2ecc71");
+          pieces.push({ key: t.id, label: t.name });
+        });
+      }
+    }
+
+    mapBox.appendChild(svg);
+    const tray = $("puzzle-tray");
+    shuffle(pieces).forEach(pc => tray.appendChild(makePiece(pc, stage.kind === "terrain")));
+    pz.left = pieces.length;
+    updatePuzzleProgress();
+  } catch (e) {
+    mapBox.innerHTML = '<div class="map-loading">⚠️ 地図の読み込みに失敗しました。ネット接続を確認して再試行してね。</div>';
+  }
+}
+
+function registerTarget(key, els, labelEl, hintText, filledText, fillColor) {
+  pz.targets.set(key, { els, labelEl, hintText, filledText, fillColor, filled: false });
+  els.forEach(el => el.addEventListener("click", () => {
+    if (pz && pz.selected) attemptPlace(pz.selected, key);
+  }));
+}
+
+function makePiece(pc, isTerrain) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "piece" + (isTerrain ? " piece-terrain" : "");
+  b.textContent = pc.label; b.dataset.key = pc.key;
+  b.addEventListener("pointerdown", onPiecePointerDown);
+  b.addEventListener("pointermove", onPiecePointerMove);
+  b.addEventListener("pointerup", onPiecePointerUp);
+  b.addEventListener("pointercancel", onPiecePointerUp);
+  b.addEventListener("click", () => { if (!suppressClick) toggleSelectPiece(b); });
+  return b;
+}
+function selectPiece(b) { if (pz.selected) pz.selected.classList.remove("selected"); pz.selected = b; if (b) b.classList.add("selected"); }
+function toggleSelectPiece(b) { if (!pz) return; if (pz.selected === b) selectPiece(null); else { selectPiece(b); SOUND.click(); } }
+
+function onPiecePointerDown(e) {
+  drag = { piece: e.currentTarget, id: e.pointerId, sx: e.clientX, sy: e.clientY, active: false, offX: 0, offY: 0 };
+  try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+}
+function onPiecePointerMove(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (!drag.active) {
+    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 10) return;
+    drag.active = true;
+    const r = drag.piece.getBoundingClientRect();
+    drag.offX = drag.sx - r.left; drag.offY = drag.sy - r.top;
+    const p = drag.piece;
+    p.classList.add("dragging");
+    p.style.width = r.width + "px";
+    selectPiece(p);
+  }
+  drag.piece.style.left = (e.clientX - drag.offX) + "px";
+  drag.piece.style.top = (e.clientY - drag.offY) + "px";
+}
+function onPiecePointerUp(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const piece = drag.piece, wasActive = drag.active;
+  drag = null; suppressClick = true;
+  setTimeout(() => { suppressClick = false; }, 320);
+  if (wasActive) {
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    piece.classList.remove("dragging");
+    ["width","left","top"].forEach(k => piece.style[k] = "");
+    const slot = el && el.closest ? el.closest("[data-target]") : null;
+    if (slot && $("puzzle-map").contains(slot)) attemptPlace(piece, slot.getAttribute("data-target"));
+  } else {
+    toggleSelectPiece(piece);
+  }
+}
+
+function attemptPlace(piece, targetKey) {
+  if (!pz || !piece.isConnected) return;
+  const t = pz.targets.get(targetKey);
+  if (!t || t.filled) return;
+  if (piece.dataset.key === targetKey) {
+    t.filled = true;
+    t.els.forEach(el => {
+      el.classList.add("slot-filled");
+      if (el.tagName === "g") el.querySelectorAll("path").forEach(p => p.style.fill = t.fillColor);
+      else if (el.tagName === "path") el.style.fill = t.fillColor;
+    });
+    t.labelEl.textContent = t.filledText;
+    piece.remove();
+    if (pz.selected === piece) pz.selected = null;
+    pz.left--;
+    SOUND.correct();
+    puzzleMessage("⭕ せいかい！ ぴったりはまったね！");
+    updatePuzzleProgress();
+    if (pz.left === 0) setTimeout(finishPuzzle, 600);
+  } else {
+    pz.mistakes++;
+    SOUND.wrong();
+    puzzleMessage("❌ ちがう場所みたい。もう一度かんがえてみよう！");
+    selectPiece(null);
+  }
+}
+
+function finishPuzzle() {
+  if (!pz) return;
+  const stage = pz.stage, mistakes = pz.mistakes;
+  const stars = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
+  const old = save.stages[stage.id];
+  save.stages[stage.id] = { stars: Math.max(old ? old.stars : 0, stars), best: mistakes };
+  persist();
+  const regions = stage.kind === "regions" ? REGIONS.map(r => r.id) : [stage.region];
+  const got = grantStickers(regions, mistakes === 0);
+  showResult({
+    emoji: mistakes === 0 ? "🌟" : "🎉",
+    title: `${stage.name} クリア！`,
+    stars,
+    scoreText: mistakes === 0 ? "ミス 0回！かんぺき！" : `ミス ${mistakes}回で クリア！`,
+    message: mistakes === 0 ? "ノーミス達成！ボーナスのレアシールもチェックしてね。" : "よくがんばったね！次はミス0回を目指そう。",
+    stickers: got,
+    onRetry: () => startPuzzle(stage.id),
+    onList: () => { renderStages(); showScreen("stages"); }
+  });
+  pz = null;
+}
+
+/* =========================================================================
+   9. クイズ（本物のシルエット＋県庁所在地ピン、リアル地形ピン、雨温図）
+   ========================================================================= */
+let qz = null, lastGenre = null, resultCtx = { retry:null, list:null };
+function scoreStars(score) { return score >= 10 ? 3 : score >= 8 ? 2 : score >= 6 ? 1 : 0; }
+
+function renderSets(genre) {
+  lastGenre = genre;
+  $("sets-title").textContent = `${GENRE_ICON[genre]} ${GENRE_LABEL[genre]}：セットを えらぼう`;
+  const list = $("sets-list");
+  list.innerHTML = "";
+  QUIZ_SETS.filter(s => s.genre === genre).forEach(s => {
+    const rec = save.sets[s.id];
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "stage-item" + (rec ? " cleared" : "");
+    btn.innerHTML = `<span class="stage-icon">${GENRE_ICON[genre]}</span><span class="stage-main"><span class="stage-name">セット${s.no}：${s.title}</span><span class="stage-sub">${rec ? `ベスト ${rec.best} / 10` : "10もんのクイズ"}</span></span><span class="stage-stars">${rec ? starsText(rec.stars) : "☆☆☆"}</span>${rec ? '<span class="stage-best">クリア！</span>' : ''}`;
+    btn.addEventListener("click", () => { SOUND.click(); startQuiz(s.id); });
+    list.appendChild(btn);
+  });
+  showScreen("sets");
+}
+
+function startQuiz(setId) {
+  const set = SET_BY_ID[setId];
+  if (!set) return;
+  qz = { set, idx: 0, score: 0, answered: false };
+  $("quiz-set-title").textContent = `${GENRE_ICON[set.genre]} セット${set.no}：${set.title}`;
+  showScreen("quiz");
+  renderQuestion();
+}
+
+async function renderQuestion() {
+  const q = qz.set.questions[qz.idx];
+  qz.answered = false;
+  $("quiz-counter").textContent = `もんだい ${qz.idx + 1} / ${qz.set.questions.length}`;
+  $("quiz-score").textContent = `⭐ ${qz.score}`;
+  $("quiz-progress-fill").style.width = `${(qz.idx / qz.set.questions.length * 100)}%`;
+  $("quiz-genre-chip").textContent = GENRE_LABEL[qz.set.genre];
+  $("quiz-region-chip").textContent = REGION_BY_ID[q.region].name;
+  $("quiz-question").textContent = q.q;
+  $("quiz-feedback").textContent = "";
+  $("quiz-explanation").classList.add("hidden");
+
+  const vis = $("quiz-visual"), inner = $("quiz-visual-inner"), canvas = $("climate-canvas"), cap = $("quiz-visual-caption");
+  inner.innerHTML = ""; canvas.classList.add("hidden"); cap.textContent = "";
+
+  if (!q.visual) {
+    vis.classList.add("hidden");
+  } else {
+    vis.classList.remove("hidden");
+    if (q.visual.type === "silhouette") {
+      inner.innerHTML = '<div style="padding:30px;color:#64748b;font-weight:700;">地図を読み込み中...</div>';
+      const allFeats = await ensureJapanMap();
+      inner.innerHTML = "";
+      inner.appendChild(realSilhouetteSVG(allFeats, q.visual.pref));
+      cap.textContent = "本物の都道府県の形（赤いピン＝県庁所在地の正確な位置）";
+    } else if (q.visual.type === "terrainPin") {
+      inner.innerHTML = '<div style="padding:30px;color:#64748b;font-weight:700;">地図を読み込み中...</div>';
+      const allFeats = await ensureJapanMap();
+      inner.innerHTML = "";
+      inner.appendChild(realTerrainPinSVG(allFeats, q.visual.region, q.visual.terrain));
+      cap.textContent = `${REGION_BY_ID[q.visual.region].name}の本物の白地図（赤いピンの地形を当てよう）`;
+    } else if (q.visual.type === "climate") {
+      canvas.classList.remove("hidden");
+      drawClimate(q.visual.city);
+      cap.textContent = "雨温図：赤い折れ線＝平均気温（℃）、青い棒グラフ＝降水量（mm）";
+    }
+  }
+
+  const box = $("quiz-choices");
+  box.innerHTML = "";
+  q.choices.forEach((c, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "choice-btn"; b.textContent = c;
+    b.addEventListener("click", () => answerQuestion(i));
+    box.appendChild(b);
+  });
+}
+
+function realSilhouetteSVG(allFeats, prefId) {
+  const f = allFeats.find(x => x.properties.prefId === prefId);
+  const pref = PREF_BY_ID[prefId];
+  const W = 250, H = 220;
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, width: 250, height: 220 });
+  if (!f) return svg;
+  const proj = d3.geoMercator().fitExtent([[18, 18], [W - 18, H - 18]], f);
+  const path = d3.geoPath().projection(proj);
+  svg.appendChild(svgEl("path", { d: path(f), fill: REGION_BY_ID[pref.region].color, "fill-opacity":0.55, stroke:"#1565c0", "stroke-width":2.2, "stroke-linejoin":"round" }));
+  // 正確な県庁所在地の位置にピンを表示
+  const pt = proj([pref.lon, pref.lat]);
+  if (pt && !isNaN(pt[0])) {
+    svg.appendChild(svgEl("circle", { cx:pt[0], cy:pt[1], r:7, class:"cap-pin-ring" }));
+    svg.appendChild(svgEl("circle", { cx:pt[0], cy:pt[1], r:5.5, fill:"#ff3d00", stroke:"#ffffff", "stroke-width":2 }));
+  }
+  return svg;
+}
+
+function realTerrainPinSVG(allFeats, regionId, terrainId) {
+  const rFeats = allFeats.filter(f => PREF_BY_ID[f.properties.prefId]?.region === regionId);
+  const W = 440, H = 300;
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%" });
+  const proj = buildMapProjections(rFeats, W, H, regionId === "kyushu");
+  rFeats.forEach(f => {
+    svg.appendChild(svgEl("path", { d: proj.pathFor(f), fill:"#ffffff", stroke:"#94a3b8", "stroke-width":1.1 }));
+  });
+  const t = (TERRAIN[regionId] || []).find(x => x.id === terrainId);
+  if (t) {
+    if (t.coords) {
+      const pts = t.coords.map(c => proj.mainProj(c)).map(p => `${p[0]},${p[1]}`).join(" ");
+      svg.appendChild(svgEl("polyline", { points:pts, class: t.type === "mt" ? "terrain-line-mt" : "terrain-line-rv" }));
+    }
+    const pt = proj.mainProj([t.lon, t.lat]);
+    if (t.type === "pl" || t.type === "bs") svg.appendChild(svgEl("ellipse", { cx:pt[0], cy:pt[1], rx:22, ry:14, class: t.type === "pl" ? "terrain-area-pl" : "terrain-area-bs" }));
+    if (t.type === "lk") svg.appendChild(svgEl("circle", { cx:pt[0], cy:pt[1], r:9, class:"terrain-area-lk" }));
+    svg.appendChild(svgEl("circle", { cx:pt[0], cy:pt[1], r:8, class:"cap-pin-ring" }));
+    svg.appendChild(svgEl("circle", { cx:pt[0], cy:pt[1], r:7, fill:"#ff3d00", stroke:"#ffffff", "stroke-width":2 }));
+  }
+  return svg;
+}
+
+function drawClimate(cityId) {
+  const canvas = $("climate-canvas"), d = CLIMATE_DATA[cityId];
+  if (!d || !canvas.getContext) return;
+  const scale = 2; canvas.width = 640 * scale; canvas.height = 420 * scale;
+  const ctx = canvas.getContext("2d"); ctx.scale(scale, scale);
+  const W = 640, H = 420, L = 58, R = 58, T = 30, B = 46, pw = W - L - R, ph = H - T - B;
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+  const pMax = Math.max(300, Math.ceil(Math.max(...d.precip) / 100) * 100), tMin = -10, tMax = 40;
+  ctx.font = "13px 'M PLUS Rounded 1c', sans-serif";
+  ctx.strokeStyle = "#e3eaf0"; ctx.fillStyle = "#607d8b"; ctx.textAlign = "right";
+  for (let p = 0; p <= pMax; p += 100) {
+    const y = T + ph - (p / pMax) * ph;
+    ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + pw, y); ctx.stroke();
+    ctx.fillText(String(p), L - 6, y + 4);
+  }
+  ctx.textAlign = "left";
+  for (let t = tMin; t <= tMax; t += 10) {
+    const y = T + ph - ((t - tMin) / (tMax - tMin)) * ph;
+    ctx.fillText(String(t), L + pw + 6, y + 4);
+  }
+  const bw = pw / 12;
+  ctx.fillStyle = "#4fc3f7";
+  d.precip.forEach((p, i) => { const h = (p / pMax) * ph; ctx.fillRect(L + bw * i + 4, T + ph - h, bw - 8, h); });
+  const tx = i => L + bw * i + bw / 2, ty = t => T + ph - ((t - tMin) / (tMax - tMin)) * ph;
+  ctx.strokeStyle = "#ff7043"; ctx.lineWidth = 3; ctx.beginPath();
+  d.temp.forEach((t, i) => i === 0 ? ctx.moveTo(tx(i), ty(t)) : ctx.lineTo(tx(i), ty(t)));
+  ctx.stroke();
+  ctx.fillStyle = "#ff7043";
+  d.temp.forEach((t, i) => { ctx.beginPath(); ctx.arc(tx(i), ty(t), 4, 0, Math.PI * 2); ctx.fill(); });
+  ctx.fillStyle = "#37474f"; ctx.textAlign = "center";
+  for (let i = 0; i < 12; i++) ctx.fillText((i + 1) + "月", tx(i), T + ph + 24);
+  ctx.textAlign = "left"; ctx.fillStyle = "#1565c0"; ctx.fillText("降水量（mm）", 4, 18);
+  ctx.textAlign = "right"; ctx.fillStyle = "#e64a19"; ctx.fillText("気温（℃）", W - 4, 18);
+}
+
+function answerQuestion(i) {
+  if (!qz || qz.answered) return;
+  qz.answered = true;
+  const q = qz.set.questions[qz.idx], correct = i === q.answer;
+  Array.from($("quiz-choices").children).forEach((b, bi) => {
+    b.disabled = true;
+    if (bi === q.answer) b.classList.add("correct");
+    else if (bi === i) b.classList.add("wrong");
+    else b.classList.add("dim");
+  });
+  if (correct) { qz.score++; SOUND.correct(); $("quiz-feedback").textContent = "⭕ せいかい！"; }
+  else { SOUND.wrong(); $("quiz-feedback").textContent = `❌ ざんねん… 正解は「${q.choices[q.answer]}」`; }
+  $("quiz-score").textContent = `⭐ ${qz.score}`;
+  $("explanation-title").textContent = correct ? "⭕ せいかい！ かいせつ" : "💡 かいせつ";
+  $("explanation-text").textContent = q.explanation;
+  $("btn-next-question").textContent = qz.idx === qz.set.questions.length - 1 ? "けっかを みる →" : "つぎへ →";
+  $("quiz-explanation").classList.remove("hidden");
+}
+
+function finishQuiz() {
+  const set = qz.set, score = qz.score, stars = scoreStars(score);
+  const old = save.sets[set.id];
+  save.sets[set.id] = { stars: Math.max(old ? old.stars : 0, stars), best: Math.max(old ? old.best : 0, score) };
+  persist();
+  const regions = Array.from(new Set(set.questions.map(q => q.region)));
+  const got = grantStickers(regions, score === set.questions.length);
+  showResult({
+    emoji: score === set.questions.length ? "🌟" : score >= 7 ? "🎉" : "💪",
+    title: `セット${set.no} クリア！`,
+    stars,
+    scoreText: `${set.questions.length}もん中 ${score}もん 正解！`,
+    message: score === set.questions.length ? "全問正解！ボーナスのレアシールもゲット！" : "おつかれさま！解説を読んでまた挑戦しよう。",
+    stickers: got,
+    onRetry: () => startQuiz(set.id),
+    onList: () => renderSets(set.genre)
+  });
+  qz = null;
+}
+
+/* =========================================================================
+   10. 結果画面・シール帳・初期化
+   ========================================================================= */
+function stickerElement(st, opts = {}) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "sticker" + (st.rare ? " rare sparkle" : "") + (opts.locked ? " locked" : "");
+  btn.innerHTML = `<span class="sticker-face"><span class="sticker-emoji">${st.emoji}</span></span><span class="sticker-name">${opts.locked ? "？？？" : st.name}</span><span class="sticker-pref">${PREF_BY_ID[st.pref].name}</span>`;
+  if (!opts.locked) btn.addEventListener("click", () => { SOUND.click(); openStickerModal(st); });
+  return btn;
+}
+
+function showResult(o) {
+  $("result-emoji").textContent = o.emoji;
+  $("result-title").textContent = o.title;
+  $("result-stars").textContent = starsText(o.stars);
+  $("result-score").textContent = o.scoreText;
+  $("result-message").textContent = o.message;
+  const wrap = $("result-stickers-wrap"), box = $("result-stickers");
+  box.innerHTML = "";
+  if (o.stickers && o.stickers.length) {
+    wrap.classList.remove("hidden");
+    o.stickers.forEach(s => box.appendChild(stickerElement(s)));
+  } else wrap.classList.add("hidden");
+  resultCtx = { retry: o.onRetry, list: o.onList };
+  showScreen("result");
+  SOUND.clear();
+}
+
+let stickerTab = "all";
+function renderStickerBook() {
+  const tabsBox = $("sticker-tabs"); tabsBox.innerHTML = "";
+  [{ id:"all", name:"全部" }, ...REGIONS].forEach(t => {
+    const pool = t.id === "all" ? STICKERS : STICKERS.filter(s => PREF_BY_ID[s.pref].region === t.id);
+    const owned = pool.filter(s => save.stickers.includes(s.id)).length;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "sticker-tab" + (stickerTab === t.id ? " active" : "");
+    b.textContent = `${t.name} ${owned}/${pool.length}`;
+    b.addEventListener("click", () => { SOUND.click(); stickerTab = t.id; renderStickerBook(); });
+    tabsBox.appendChild(b);
+  });
+  $("sticker-summary").textContent = `シール ${save.stickers.length} / ${STICKERS.length} まい あつめたよ！タップすると豆知識が読めるよ。`;
+  const grid = $("sticker-grid"); grid.innerHTML = "";
+  PREFECTURES.forEach(p => {
+    if (stickerTab !== "all" && p.region !== stickerTab) return;
+    const list = STICKERS.filter(s => s.pref === p.id);
+    const owned = list.filter(s => save.stickers.includes(s.id)).length;
+    const lbl = document.createElement("div");
+    lbl.className = "sticker-group-label";
+    lbl.textContent = `${p.name}（${owned} / ${list.length}）`;
+    grid.appendChild(lbl);
+    list.forEach(s => grid.appendChild(stickerElement(s, { locked: !save.stickers.includes(s.id) })));
+  });
+  showScreen("stickers");
+}
+
+function openStickerModal(s) {
+  $("modal-icon").textContent = s.emoji;
+  $("modal-title").textContent = s.name + (s.rare ? " ⭐レア" : "");
+  $("modal-meta").textContent = `${PREF_BY_ID[s.pref].name}｜${KIND_LABEL[s.kind]}`;
+  $("modal-body").textContent = s.trivia;
+  $("modal-trivia").classList.remove("hidden");
+}
+
+/* イベント登録・起動 */
+function init() {
+  updateSoundBtn();
+  $("btn-home").addEventListener("click", () => { SOUND.click(); showScreen("home"); });
+  $("btn-sound").addEventListener("click", () => { save.sound = !save.sound; persist(); updateSoundBtn(); if (save.sound) SOUND.click(); });
+  document.querySelectorAll(".mode-card").forEach(card => {
+    card.addEventListener("click", () => {
+      SOUND.click();
+      const mode = card.dataset.mode;
+      if (mode === "puzzle") { renderStages(); showScreen("stages"); }
+      else if (mode === "sets") renderSets(card.dataset.genre);
+      else if (mode === "stickers") { stickerTab = "all"; renderStickerBook(); }
+    });
+  });
+  document.querySelectorAll("[data-back]").forEach(b => {
+    b.addEventListener("click", () => {
+      SOUND.click();
+      const to = b.dataset.back;
+      if (to === "sets" && (qz || lastGenre)) renderSets(qz ? qz.set.genre : lastGenre);
+      else showScreen(to);
+    });
+  });
+  document.querySelectorAll("[data-close]").forEach(el => {
+    el.addEventListener("click", () => $(el.dataset.close).classList.add("hidden"));
+  });
+  $("btn-puzzle-hint").addEventListener("click", () => {
+    if (!pz) return;
+    SOUND.click();
+    pz.targets.forEach(t => { if (!t.filled) t.labelEl.textContent = t.hintText; });
+    puzzleMessage("💡 ヒント：少しの間だけ名前を見せるよ！");
+    const cur = pz;
+    setTimeout(() => { if (pz === cur) cur.targets.forEach(t => { if (!t.filled) t.labelEl.textContent = ""; }); }, 2400);
+  });
+  $("btn-puzzle-reset").addEventListener("click", () => { if (pz) { SOUND.click(); startPuzzle(pz.stage.id); } });
+  $("btn-next-question").addEventListener("click", () => {
+    SOUND.click();
+    if (!qz) return;
+    qz.idx++;
+    if (qz.idx >= qz.set.questions.length) finishQuiz();
+    else renderQuestion();
+  });
+  $("btn-retry").addEventListener("click", () => { SOUND.click(); if (resultCtx.retry) resultCtx.retry(); });
+  $("btn-result-list").addEventListener("click", () => { SOUND.click(); if (resultCtx.list) resultCtx.list(); });
+  $("btn-result-home").addEventListener("click", () => { SOUND.click(); showScreen("home"); });
+
+  // リセット確認モーダル
+  $("btn-reset-data").addEventListener("click", () => { SOUND.click(); $("modal-reset").classList.remove("hidden"); });
+  $("btn-confirm-reset").addEventListener("click", () => {
+    save = { sound: save.sound, stages: {}, sets: {}, stickers: [] };
+    persist();
+    $("modal-reset").classList.add("hidden");
+    renderHome();
+  });
+
+  setupShareModal();
+  renderHome();
+  initFirebase();
+  // バックグラウンドで日本白地図データを先読み
+  ensureJapanMap().catch(() => {});
+}
+init();
+</script>
 </body>
 </html>
