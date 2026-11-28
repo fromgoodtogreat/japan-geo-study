@@ -688,11 +688,24 @@ async function ensureJapanMap() {
         if (!res.ok) continue;
         const topo = await res.json();
         const feats = topojson.feature(topo, topo.objects.japan).features;
-        // PREFECTURES と紐づけ
+        // PREFECTURES と紐づけ＆東京都の小笠原諸島など遠隔離島を除外して見やすくする
         feats.forEach(f => {
           const nm = f.properties.nam_ja || "";
           const pref = PREFECTURES.find(p => p.name === nm || p.jis === f.properties.id);
           if (pref) f.properties.prefId = pref.id;
+          if (f.properties.prefId === "tokyo" && f.geometry && f.geometry.type === "MultiPolygon") {
+            const mainland = f.geometry.coordinates.filter(poly => {
+              const ring = poly[0];
+              if (!ring || !ring.length) return false;
+              const avgLat = ring.reduce((sum, pt) => sum + pt[1], 0) / ring.length;
+              const avgLon = ring.reduce((sum, pt) => sum + pt[0], 0) / ring.length;
+              // 東京都本土（北緯35.0度以上・東経140.5度未満）のみを残す
+              return avgLat >= 35.0 && avgLon < 140.5;
+            });
+            if (mainland.length > 0) {
+              f.geometry = { type: "MultiPolygon", coordinates: mainland };
+            }
+          }
         });
         JAPAN_FEATURES = feats;
         return feats;
