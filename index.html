@@ -676,6 +676,20 @@ const TOPO_URLS = [
   "https://cdn.jsdelivr.net/gh/dataofjapan/land@master/japan.topojson",
   "https://raw.githubusercontent.com/dataofjapan/land/master/japan.topojson"
 ];
+let JAPAN_FEATURES = null;
+let mapLoadingPromise = null;
+
+async function ensureJapanMap() {
+  if (JAPAN_FEATURES) return JAPAN_FEATURES;
+  if (mapLoadingPromise) return mapLoadingPromise;
+  mapLoadingPromise = (async () => {
+    for (const url of TOPO_URLS) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const topo = await res.json();
+        const objKey = Object.keys(topo.objects)[0];
+        const feats = topojson.feature(topo, topo.objects[objKey]).features;
         // PREFECTURES と紐づけ＆東京都・鹿児島県・沖縄県の遠隔離島を除外して見やすくする
         feats.forEach(f => {
           const nm = f.properties.nam_ja || "";
@@ -1505,12 +1519,6 @@ function findNearestUnfilledPin(svg, clientX, clientY, maxDist = 36) {
   });
   return bestKey;
 }
-  const projectPoint = (prefId, lon, lat) => (prefId === "okinawa" && okProj) ? okProj([lon, lat]) : mainProj([lon, lat]);
-  const pathFor = (f) => (f.properties.prefId === "okinawa" && okPath) ? okPath(f) : mainPath(f);
-  const centroidFor = (f) => (f.properties.prefId === "okinawa" && okPath) ? okPath.centroid(f) : mainPath.centroid(f);
-
-  return { mainProj, mainPath, okProj, okPath, okBox, okinawaFeat, projectPoint, pathFor, centroidFor };
-}
 
 /* =========================================================================
    8. パズル（全国8地方・地方別都道府県・正確な県庁所在地ピン・リアル地形）
@@ -1679,6 +1687,17 @@ async function startPuzzle(stageId) {
     }
 
     mapBox.appendChild(svg);
+    const tray = $("puzzle-tray");
+    tray.innerHTML = "";
+    shuffle(pieces).forEach(pc => tray.appendChild(makePiece(pc, stage.kind === "terrain")));
+    pz.left = pieces.length;
+    updatePuzzleProgress();
+  } catch (err) {
+    console.error(err);
+    mapBox.innerHTML = '<div class="map-loading" style="color:var(--coral-dark);">地図の読み込みに失敗しました。通信環境を確認して「はじめから」を押してね。</div>';
+  }
+}
+
 function registerTarget(key, els, labelEl, hintText, filledText, fillColor, pos = null) {
   pz.targets.set(key, { els, labelEl, hintText, filledText, fillColor, pos, filled: false });
   if (!pos) {
@@ -1686,13 +1705,6 @@ function registerTarget(key, els, labelEl, hintText, filledText, fillColor, pos 
       if (pz && pz.selected) attemptPlace(pz.selected, key);
     }));
   }
-}
-
-function registerTarget(key, els, labelEl, hintText, filledText, fillColor) {
-  pz.targets.set(key, { els, labelEl, hintText, filledText, fillColor, filled: false });
-  els.forEach(el => el.addEventListener("click", () => {
-    if (pz && pz.selected) attemptPlace(pz.selected, key);
-  }));
 }
 
 function makePiece(pc, isTerrain) {
