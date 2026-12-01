@@ -178,8 +178,9 @@ ruby rt { font-size: 0.54em; color: var(--ink-soft); }
 
 /* 県庁所在地ピン＆地形ピン */
 .cap-pin-hit { fill: rgba(0,0,0,0); cursor: pointer; }
+.cap-pin-hit.slot-filled { pointer-events: none; }
 .cap-pin-dot { fill: #ff5252; stroke: #ffffff; stroke-width: 2; cursor: pointer; transition: r 0.15s ease; }
-.cap-pin-dot.slot-filled { fill: #2ecc71; }
+.cap-pin-dot.slot-filled { fill: #2ecc71; pointer-events: none; }
 .cap-pin-ring { fill: none; stroke: #ff5252; stroke-width: 1.5; opacity: 0.7; pointer-events: none; animation: ring-pulse 1.5s ease-out infinite; }
 .cap-pin-ring.slot-filled { display: none; }
 @keyframes ring-pulse { 0% { r: 6; opacity: 0.9; } 100% { r: 16; opacity: 0; } }
@@ -675,35 +676,35 @@ const TOPO_URLS = [
   "https://cdn.jsdelivr.net/gh/dataofjapan/land@master/japan.topojson",
   "https://raw.githubusercontent.com/dataofjapan/land/master/japan.topojson"
 ];
-let JAPAN_FEATURES = null; // 47都道府県のGeoJSON配列
-let mapLoadingPromise = null;
-
-async function ensureJapanMap() {
-  if (JAPAN_FEATURES) return JAPAN_FEATURES;
-  if (mapLoadingPromise) return mapLoadingPromise;
-  mapLoadingPromise = (async () => {
-    for (const url of TOPO_URLS) {
-      try {
-        const res = await fetch(url);
-        if (!res.ok) continue;
-        const topo = await res.json();
-        const feats = topojson.feature(topo, topo.objects.japan).features;
-        // PREFECTURES と紐づけ＆東京都の小笠原諸島など遠隔離島を除外して見やすくする
+        // PREFECTURES と紐づけ＆東京都・鹿児島県・沖縄県の遠隔離島を除外して見やすくする
         feats.forEach(f => {
           const nm = f.properties.nam_ja || "";
           const pref = PREFECTURES.find(p => p.name === nm || p.jis === f.properties.id);
           if (pref) f.properties.prefId = pref.id;
-          if (f.properties.prefId === "tokyo" && f.geometry && f.geometry.type === "MultiPolygon") {
-            const mainland = f.geometry.coordinates.filter(poly => {
-              const ring = poly[0];
-              if (!ring || !ring.length) return false;
-              const avgLat = ring.reduce((sum, pt) => sum + pt[1], 0) / ring.length;
-              const avgLon = ring.reduce((sum, pt) => sum + pt[0], 0) / ring.length;
+          if (f.geometry && f.geometry.type === "MultiPolygon") {
+            const pid = f.properties.prefId;
+            let filterFn = null;
+            if (pid === "tokyo") {
               // 東京都本土（北緯35.0度以上・東経140.5度未満）のみを残す
-              return avgLat >= 35.0 && avgLon < 140.5;
-            });
-            if (mainland.length > 0) {
-              f.geometry = { type: "MultiPolygon", coordinates: mainland };
+              filterFn = (avgLat, avgLon) => avgLat >= 35.0 && avgLon < 140.5;
+            } else if (pid === "kagoshima") {
+              // 鹿児島県本土および種子島・屋久島（北緯30.05度以上）を残し、トカラ列島・奄美群島を省く
+              filterFn = (avgLat) => avgLat >= 30.05;
+            } else if (pid === "okinawa") {
+              // 沖縄本島周辺のみを残し、先島諸島・大東諸島を省く
+              filterFn = (avgLat, avgLon) => avgLat >= 25.8 && avgLat <= 27.2 && avgLon >= 126.5 && avgLon <= 128.6;
+            }
+            if (filterFn) {
+              const filtered = f.geometry.coordinates.filter(poly => {
+                const ring = poly[0];
+                if (!ring || !ring.length) return false;
+                const avgLat = ring.reduce((sum, pt) => sum + pt[1], 0) / ring.length;
+                const avgLon = ring.reduce((sum, pt) => sum + pt[0], 0) / ring.length;
+                return filterFn(avgLat, avgLon);
+              });
+              if (filtered.length > 0) {
+                f.geometry = { type: "MultiPolygon", coordinates: filtered };
+              }
             }
           }
         });
@@ -1458,11 +1459,52 @@ function buildMapProjections(features, W, H, includeOkinawaInset) {
   const mainProj = d3.geoMercator().fitExtent([[22, 22], [W - 22, H - 22]], { type:"FeatureCollection", features: mainFeats });
   const mainPath = d3.geoPath().projection(mainProj);
 
-  let okProj = null, okPath = null, okBox = { x: 14, y: 14, w: 118, h: 98 };
+  let okProj = null, okPath = null, okBox = { x: 14, y: 14, w: 132, h: 102 };
   if (okinawaFeat) {
-    okProj = d3.geoMercator().fitExtent([[okBox.x + 8, okBox.y + 18], [okBox.x + okBox.w - 8, okBox.y + okBox.h - 8]], okinawaFeat);
+    okProj = d3.geoMercator().fitExtent([[okBox.x + 12, okBox.y + 20], [okBox.x + okBox.w - 12, okBox.y + okBox.h - 10]], okinawaFeat);
     okPath = d3.geoPath().projection(okProj);
   }
+  const projectPoint = (prefId, lon, lat) => (prefId === "okinawa" && okProj) ? okProj([lon, lat]) : mainProj([lon, lat]);
+  const pathFor = (f) => (f.properties.prefId === "okinawa" && okPath) ? okPath(f) : mainPath(f);
+  const centroidFor = (f) => (f.properties.prefId === "okinawa" && okPath) ? okPath.centroid(f) : mainPath.centroid(f);
+
+  return { mainProj, mainPath, okProj, okPath, okBox, okinawaFeat, projectPoint, pathFor, centroidFor };
+}
+
+/* 沖縄の距離省略カッコ枠を描画 */
+function appendOkinawaInsetFrame(svg, okBox, labelText) {
+  const { x, y, w, h } = okBox;
+  svg.appendChild(svgEl("rect", { x, y, width:w, height:h, rx:8, fill:"rgba(255,255,255,0.75)", stroke:"none" }));
+  // 左右のカッコ [ ] で距離省略を表現
+  const bLen = 10;
+  const leftBracket = `M${x + bLen},${y} L${x},${y} L${x},${y + h} L${x + bLen},${y + h}`;
+  const rightBracket = `M${x + w - bLen},${y} L${x + w},${y} L${x + w},${y + h} L${x + w - bLen},${y + h}`;
+  svg.appendChild(svgEl("path", { d: leftBracket, fill:"none", stroke:"#475569", "stroke-width":2.2, "stroke-linecap":"round" }));
+  svg.appendChild(svgEl("path", { d: rightBracket, fill:"none", stroke:"#475569", "stroke-width":2.2, "stroke-linecap":"round" }));
+  const ot = svgEl("text", { x: x + w / 2, y: y + 14, "text-anchor":"middle", "font-size":9.5, "font-weight":800, fill:"#475569" });
+  ot.textContent = labelText;
+  svg.appendChild(ot);
+}
+
+/* クライアント座標をSVG内座標へ変換＆最寄りの未回答ピンを判定（ボタン重なり対策） */
+function clientToSvgPoint(svg, clientX, clientY) {
+  const pt = svg.createSVGPoint();
+  pt.x = clientX; pt.y = clientY;
+  const ctm = svg.getScreenCTM();
+  return ctm ? pt.matrixTransform(ctm.inverse()) : null;
+}
+function findNearestUnfilledPin(svg, clientX, clientY, maxDist = 36) {
+  if (!pz) return null;
+  const pt = clientToSvgPoint(svg, clientX, clientY);
+  if (!pt) return null;
+  let bestKey = null, bestDist = maxDist;
+  pz.targets.forEach((t, key) => {
+    if (t.filled || !t.pos) return;
+    const d = Math.hypot(pt.x - t.pos[0], pt.y - t.pos[1]);
+    if (d < bestDist) { bestDist = d; bestKey = key; }
+  });
+  return bestKey;
+}
   const projectPoint = (prefId, lon, lat) => (prefId === "okinawa" && okProj) ? okProj([lon, lat]) : mainProj([lon, lat]);
   const pathFor = (f) => (f.properties.prefId === "okinawa" && okPath) ? okPath(f) : mainPath(f);
   const centroidFor = (f) => (f.properties.prefId === "okinawa" && okPath) ? okPath.centroid(f) : mainPath.centroid(f);
@@ -1534,10 +1576,7 @@ async function startPuzzle(stageId) {
     if (stage.kind === "regions") {
       const proj = buildMapProjections(allFeats, W, H, true);
       if (proj.okinawaFeat) {
-        svg.appendChild(svgEl("rect", { x:proj.okBox.x, y:proj.okBox.y, width:proj.okBox.w, height:proj.okBox.h, rx:10, class:"map-inset-box" }));
-        const ot = svgEl("text", { x:proj.okBox.x+8, y:proj.okBox.y+15, "font-size":10, "font-weight":800, fill:"#64748b" });
-        ot.textContent = "沖縄県（九州・沖縄）";
-        svg.appendChild(ot);
+        appendOkinawaInsetFrame(svg, proj.okBox, "沖縄県（距離省略）");
       }
       REGIONS.forEach(r => {
         const g = svgEl("g", { class:"map-region-group", "data-target": r.id });
@@ -1564,10 +1603,7 @@ async function startPuzzle(stageId) {
       const regColor = REGION_BY_ID[stage.region].color;
 
       if (proj.okinawaFeat) {
-        svg.appendChild(svgEl("rect", { x:proj.okBox.x, y:proj.okBox.y, width:proj.okBox.w, height:proj.okBox.h, rx:10, class:"map-inset-box" }));
-        const ot = svgEl("text", { x:proj.okBox.x+8, y:proj.okBox.y+15, "font-size":10, "font-weight":800, fill:"#64748b" });
-        ot.textContent = "沖縄県";
-        svg.appendChild(ot);
+        appendOkinawaInsetFrame(svg, proj.okBox, "沖縄県（距離省略）");
       }
 
       if (stage.kind === "pref") {
@@ -1594,11 +1630,11 @@ async function startPuzzle(stageId) {
           const pt = proj.projectPoint(p.id, p.lon, p.lat);
           if (!pt || isNaN(pt[0])) return;
           const ring = svgEl("circle", { cx:pt[0], cy:pt[1], r:8, class:"cap-pin-ring" });
-          const dot = svgEl("circle", { cx:pt[0], cy:pt[1], r:7, class:"cap-pin-dot", "data-target":p.id });
-          const hit = svgEl("circle", { cx:pt[0], cy:pt[1], r:22, class:"cap-pin-hit", "data-target":p.id });
+          const dot = svgEl("circle", { cx:pt[0], cy:pt[1], r:6.5, class:"cap-pin-dot", "data-target":p.id });
+          const hit = svgEl("circle", { cx:pt[0], cy:pt[1], r:13, class:"cap-pin-hit", "data-target":p.id });
           const lb = svgEl("text", { x:pt[0]+10, y:pt[1]+4, class:"map-label" });
           svg.appendChild(ring); svg.appendChild(dot); svg.appendChild(hit); svg.appendChild(lb);
-          registerTarget(p.id, [dot, hit, ring], lb, p.capital, p.capital, "#2ecc71");
+          registerTarget(p.id, [dot, hit, ring], lb, p.capital, p.capital, "#2ecc71", pt);
           pieces.push({ key: p.id, label: p.capital });
         });
       } else if (stage.kind === "terrain") {
@@ -1624,23 +1660,31 @@ async function startPuzzle(stageId) {
             svg.appendChild(svgEl("circle", { cx:pt[0], cy:pt[1], r:10, class:"terrain-area-lk" }));
           }
           const ring = svgEl("circle", { cx:pt[0], cy:pt[1], r:8, class:"cap-pin-ring" });
-          const dot = svgEl("circle", { cx:pt[0], cy:pt[1], r:7.5, class:"cap-pin-dot", "data-target":t.id });
-          const hit = svgEl("circle", { cx:pt[0], cy:pt[1], r:23, class:"cap-pin-hit", "data-target":t.id });
+          const dot = svgEl("circle", { cx:pt[0], cy:pt[1], r:6.5, class:"cap-pin-dot", "data-target":t.id });
+          const hit = svgEl("circle", { cx:pt[0], cy:pt[1], r:13, class:"cap-pin-hit", "data-target":t.id });
           const lb = svgEl("text", { x:pt[0]+11, y:pt[1]+4, class:"map-label" });
           svg.appendChild(ring); svg.appendChild(dot); svg.appendChild(hit); svg.appendChild(lb);
-          registerTarget(t.id, [dot, hit, ring], lb, t.name, t.name, "#2ecc71");
+          registerTarget(t.id, [dot, hit, ring], lb, t.name, t.name, "#2ecc71", pt);
           pieces.push({ key: t.id, label: t.name });
         });
       }
     }
 
+    if (stage.kind === "capital" || stage.kind === "terrain") {
+      svg.addEventListener("click", (e) => {
+        if (!pz || !pz.selected) return;
+        const nearestKey = findNearestUnfilledPin(svg, e.clientX, e.clientY, 36);
+        if (nearestKey) attemptPlace(pz.selected, nearestKey);
+      });
+    }
+
     mapBox.appendChild(svg);
-    const tray = $("puzzle-tray");
-    shuffle(pieces).forEach(pc => tray.appendChild(makePiece(pc, stage.kind === "terrain")));
-    pz.left = pieces.length;
-    updatePuzzleProgress();
-  } catch (e) {
-    mapBox.innerHTML = '<div class="map-loading">⚠️ 地図の読み込みに失敗しました。ネット接続を確認して再試行してね。</div>';
+function registerTarget(key, els, labelEl, hintText, filledText, fillColor, pos = null) {
+  pz.targets.set(key, { els, labelEl, hintText, filledText, fillColor, pos, filled: false });
+  if (!pos) {
+    els.forEach(el => el.addEventListener("click", () => {
+      if (pz && pz.selected) attemptPlace(pz.selected, key);
+    }));
   }
 }
 
@@ -1693,6 +1737,11 @@ function onPiecePointerUp(e) {
     const el = document.elementFromPoint(e.clientX, e.clientY);
     piece.classList.remove("dragging");
     ["width","left","top"].forEach(k => piece.style[k] = "");
+    if (pz && (pz.stage.kind === "capital" || pz.stage.kind === "terrain")) {
+      const svg = $("puzzle-map").querySelector("svg");
+      const nearestKey = svg ? findNearestUnfilledPin(svg, e.clientX, e.clientY, 38) : null;
+      if (nearestKey) { attemptPlace(piece, nearestKey); return; }
+    }
     const slot = el && el.closest ? el.closest("[data-target]") : null;
     if (slot && $("puzzle-map").contains(slot)) attemptPlace(piece, slot.getAttribute("data-target"));
   } else {
@@ -1851,6 +1900,9 @@ function realTerrainPinSVG(allFeats, regionId, terrainId) {
   const W = 440, H = 300;
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%" });
   const proj = buildMapProjections(rFeats, W, H, regionId === "kyushu");
+  if (proj.okinawaFeat) {
+    appendOkinawaInsetFrame(svg, proj.okBox, "沖縄県（距離省略）");
+  }
   rFeats.forEach(f => {
     svg.appendChild(svgEl("path", { d: proj.pathFor(f), fill:"#ffffff", stroke:"#94a3b8", "stroke-width":1.1 }));
   });
